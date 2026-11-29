@@ -115,7 +115,7 @@ final class LiveActivityManager {
             sessionId: session.id,
             sessionTitle: session.title,
             startedAt: startDate(session),
-            runner: session.runner
+            runner: session.runner.rawValue
         )
         do {
             let activity = try Activity.request(

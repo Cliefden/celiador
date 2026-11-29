@@ -25,28 +25,28 @@ extension AgentTask {
     /// failed or cancelled); nil while it runs, when the figure is still growing,
     /// and on an older daemon that attributes no usage.
     var settledCost: String? {
-        guard isFinished || state == "pr-open" else { return nil }
+        guard isFinished || state == .prOpen else { return nil }
         return usage?.costLabel
     }
 
     var stateLabel: String {
         switch state {
-        case "queued": return "Queued"
-        case "dispatched": return "Starting"
-        case "running": return "Running"
-        case "pr-open": return "Ready to merge"
-        case "merged": return "Merged"
-        case "failed": return "Failed"
-        case "cancelled": return "Cancelled"
-        default: return state.capitalized
+        case .queued: return "Queued"
+        case .dispatched: return "Starting"
+        case .running: return "Running"
+        case .prOpen: return "Ready to merge"
+        case .merged: return "Merged"
+        case .failed: return "Failed"
+        case .cancelled: return "Cancelled"
+        default: return state.rawValue.capitalized
         }
     }
 
     var stateColor: Color {
         switch state {
-        case "pr-open", "merged": return Theme.ready
-        case "failed": return Theme.red
-        case "running", "dispatched": return Theme.accent
+        case .prOpen, .merged: return Theme.ready
+        case .failed: return Theme.red
+        case .running, .dispatched: return Theme.accent
         default: return Theme.dim
         }
     }
@@ -54,9 +54,9 @@ extension AgentTask {
     /// "checks passed" / "checks failing" / "checks running"; nil when unknown.
     var checksLabel: String? {
         switch pr?.checks {
-        case "passing": return "checks passed"
-        case "failing": return "checks failing"
-        case "pending": return "checks running"
+        case .passing?: return "checks passed"
+        case .failing?: return "checks failing"
+        case .pending?: return "checks running"
         default: return nil
         }
     }
@@ -139,7 +139,7 @@ struct TaskMetaRow: View {
     }
 
     private func trailing(now: Date) -> String {
-        let end = task.isFinished || task.state == "pr-open" ? (task.finishedAt ?? task.updatedAt) : nil
+        let end = task.isFinished || task.state == .prOpen ? (task.finishedAt ?? task.updatedAt) : nil
         guard let elapsed = RelativeTime.elapsed(from: task.startedStamp, to: end, now: now) else { return task.runnerLabel }
         return "\(task.runnerLabel) · \(elapsed)"
     }
@@ -158,7 +158,7 @@ struct PullRequestStatsLine: View {
             if let dels = task.pr?.deletions { Text("−\(dels)").foregroundStyle(Theme.red) }
             let rest = restParts
             if !rest.isEmpty {
-                Text(rest.joined(separator: " · ")).foregroundStyle(task.pr?.mergeable == false || task.pr?.checks == "failing" ? Theme.red : Theme.dim)
+                Text(rest.joined(separator: " · ")).foregroundStyle(task.pr?.mergeable == false || task.pr?.checks == .failing ? Theme.red : Theme.dim)
             }
             if showCost, let cost = task.settledCost {
                 Text(cost).foregroundStyle(Theme.dim)

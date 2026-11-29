@@ -18,8 +18,8 @@ struct QueueView: View {
     private var needsYou: [AgentTask] { model.needsYouTasks }
     private var looseAwaiting: [Session] { model.looseAwaitingSessions }
     private var ready: [AgentTask] { model.readyTasks }
-    private var running: [AgentTask] { model.runningTasks.filter { $0.state != "queued" } }
-    private var waiting: [AgentTask] { model.runningTasks.filter { $0.state == "queued" } }
+    private var running: [AgentTask] { model.runningTasks.filter { $0.state != .queued } }
+    private var waiting: [AgentTask] { model.runningTasks.filter { $0.state == .queued } }
     private var finished: [AgentTask] { Array(model.finishedTasks.prefix(6)) }
 
     private var isEmpty: Bool {
@@ -154,8 +154,8 @@ struct QueueView: View {
         let total = inFlight.count + ready.count + looseAwaiting.count
         guard total > 0 else { return "Nothing in flight" }
         var parts = ["\(total) run\(total == 1 ? "" : "s")"]
-        let mac = inFlight.filter { !$0.isCloud }.count + looseAwaiting.filter { $0.runner == "editor" }.count
-        let cloud = inFlight.filter(\.isCloud).count + looseAwaiting.filter { $0.runner == "server" }.count
+        let mac = inFlight.filter { !$0.isCloud }.count + looseAwaiting.filter { $0.runner == .editor }.count
+        let cloud = inFlight.filter(\.isCloud).count + looseAwaiting.filter { $0.runner == .server }.count
         if mac > 0 { parts.append("\(mac) on your Mac") }
         if cloud > 0 { parts.append("\(cloud) in the cloud") }
         return parts.joined(separator: " · ")
@@ -214,7 +214,7 @@ struct QueueView: View {
             HStack {
                 Text("Run").font(.caption.monospaced())
                 Spacer()
-                Text(session.runner == "server" ? "Cloud" : "Mac")
+                Text(session.runner == .server ? "Cloud" : "Mac")
             }
             .font(.caption)
             .foregroundStyle(Theme.dim)
@@ -243,7 +243,7 @@ struct QueueView: View {
 
     private func runningCard(_ task: AgentTask) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            TaskMetaRow(task: task, showElapsed: task.state != "queued")
+            TaskMetaRow(task: task, showElapsed: task.state != .queued)
             Text(task.title).font(.body.weight(.medium)).lineLimit(2)
             Text(activityLine(task))
                 .font(.footnote)
@@ -259,8 +259,8 @@ struct QueueView: View {
 
     private func finishedRow(_ task: AgentTask) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: task.state == "merged" ? "checkmark.circle.fill" : task.state == "failed" ? "xmark.circle.fill" : "minus.circle")
-                .foregroundStyle(task.state == "merged" ? Theme.ready : task.state == "failed" ? Theme.red : Theme.dim)
+            Image(systemName: task.state == .merged ? "checkmark.circle.fill" : task.state == .failed ? "xmark.circle.fill" : "minus.circle")
+                .foregroundStyle(task.state == .merged ? Theme.ready : task.state == .failed ? Theme.red : Theme.dim)
             VStack(alignment: .leading, spacing: 1) {
                 Text(task.title).font(.subheadline).lineLimit(1)
                 Text("\(task.metaPrefix) · \(finishedLine(task))")
@@ -280,11 +280,11 @@ struct QueueView: View {
         if let line = task.activity, !line.isEmpty { return line }
         if let sid = task.sessionId, let line = model.activity[sid], !line.isEmpty { return line }
         switch task.state {
-        case "queued":
+        case .queued:
             return running.count >= model.taskConcurrency && model.taskConcurrency > 0
                 ? "Waiting for a free slot"
                 : (task.isCloud ? "Waiting for a cloud runner" : "Waiting for your Mac to open the repo")
-        case "dispatched": return "Starting \(task.runnerPhrase)"
+        case .dispatched: return "Starting \(task.runnerPhrase)"
         default: return "Working \(task.runnerPhrase)"
         }
     }
@@ -294,8 +294,8 @@ struct QueueView: View {
     private func finishedLine(_ task: AgentTask) -> String {
         let outcome: String
         switch task.state {
-        case "merged": outcome = "merged"
-        case "failed": outcome = task.error.map { "failed: \($0)" } ?? "failed"
+        case .merged: outcome = "merged"
+        case .failed: outcome = task.error.map { "failed: \($0)" } ?? "failed"
         default: outcome = "cancelled"
         }
         guard let cost = task.settledCost else { return outcome }

@@ -179,10 +179,12 @@ Hand-written models in `ios/Shared/Models.swift` switch over one at a time: a
 typealias (`typealias GitStatus = CeliadorAPI.GitStatus`) plus an extension for
 app-side conformances (`Identifiable`, `Hashable`; `Hashable` is written by
 hand because Swift only synthesizes it in the type's own file). Each switch gets
-a decode test in `ios/CeliadorTests/GeneratedModelTests.swift`. Switched so far:
-`GitFileStatus`, `GitStatus`, `FileEntry` (`FsEntry`), `FileContent`,
-`EditorWorkspace` (`WorkspaceEntry`). The generated types decode optional
-fields as tolerantly as the hand-written ones do, so sessions, tasks, profile
-and usage can follow. Each needs a look at its call sites first: several
-hand-written models add defaults for required fields, or helpers the generated
-types don't have (enums are RawRepresentable structs there, dates stay strings).
+a decode test in `ios/CeliadorTests/`. Switched so far: `GitFileStatus`,
+`GitStatus`, `FileEntry` (`FsEntry`), `FileContent`, `EditorWorkspace`
+(`WorkspaceEntry`), `Session`, `SessionState`, `SessionRepo`, `RunUsage`
+(`Usage`), `AgentTask` (`Task`, with `AgentTask.Repo` etc. aliased in an
+extension) and `TaskList`. Enums there are RawRepresentable structs, so a
+`switch` needs a `default`, and unknown values read as their raw value.
+Required fields are strict: the daemon brings older persisted data up to the
+contract when it loads it (`normalizeUsage` in `daemon/src/sessions/store.ts`).
+Still hand-written: session events, chats, profile, `Me` and usage periods.

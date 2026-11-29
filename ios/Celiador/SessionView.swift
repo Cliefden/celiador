@@ -282,7 +282,7 @@ struct SessionView: View {
     /// session's worktree on the daemon (sessions started with a repo checkout).
     private var canReviewLive: Bool {
         if cloudRepo != nil { return true }
-        return model.sessions.first { $0.id == sessionId }?.runner == "editor"
+        return model.sessions.first { $0.id == sessionId }?.runner == .editor
     }
 
     private var cloudRepo: SessionRepo? {
@@ -386,7 +386,7 @@ struct SessionView: View {
         let editor: String
         switch session {
         case nil: editor = "unknown"
-        case let s? where s.runner == "editor": editor = s.runnerConnected ? "online" : "offline"
+        case let s? where s.runner == .editor: editor = s.runnerConnected ? "online" : "offline"
         case _?: editor = "cloud"
         }
         Telemetry.signal(.sessionOpened, ["state": session?.state.rawValue ?? "unknown", "editor": editor])
