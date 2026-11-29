@@ -134,7 +134,7 @@ Swift's own, nor the app's hand-written models.
 
 | Spec | Swift |
 |---|---|
-| object | `struct` with camelCase properties (`CodingKeys` for snake_case JSON such as `display_name`); optional when not required or nullable; a public memberwise `init` (constants and optionals defaulted) |
+| object | `struct` with camelCase properties (`CodingKeys` for snake_case JSON such as `display_name`); optional when not required or nullable (an optional field that's present but malformed decodes as `nil` instead of failing the object; required fields stay strict); a public memberwise `init` (constants and optionals defaulted) |
 | object with `additionalProperties: true` and named properties | the same, plus `additionalProperties: [String: JSONValue]` holding the rest (decoded and re-encoded) |
 | object with only `additionalProperties` | `[String: T]`, or `[String: JSONValue]` when free-form |
 | `allOf` | one flattened struct (inline types of a referenced part are reused, e.g. `SessionEventMessage.role` is a `RunnerEventMessage.Role`) |
@@ -181,7 +181,8 @@ app-side conformances (`Identifiable`, `Hashable`; `Hashable` is written by
 hand because Swift only synthesizes it in the type's own file). Each switch gets
 a decode test in `ios/CeliadorTests/GeneratedModelTests.swift`. Switched so far:
 `GitFileStatus`, `GitStatus`, `FileEntry` (`FsEntry`), `FileContent`,
-`EditorWorkspace` (`WorkspaceEntry`). The rest (sessions, events, tasks,
-profile, usage) carry tolerant decoding the generated types don't have yet
-(a malformed optional field must not drop the row), so they stay hand-written
-until the generator can emit that.
+`EditorWorkspace` (`WorkspaceEntry`). The generated types decode optional
+fields as tolerantly as the hand-written ones do, so sessions, tasks, profile
+and usage can follow. Each needs a look at its call sites first: several
+hand-written models add defaults for required fields, or helpers the generated
+types don't have (enums are RawRepresentable structs there, dates stay strings).
