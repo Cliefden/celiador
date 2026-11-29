@@ -1542,15 +1542,33 @@ paths:
           description: The browser URLs.
           content:
             application/json:
-              schema:
-                type: object
-                required: [authorizeUrl, installUrl, expiresIn]
-                properties:
-                  authorizeUrl: { type: string, format: uri }
-                  installUrl: { type: string, format: uri }
-                  expiresIn: { type: integer, description: "Seconds." }
+              schema: { $ref: "#/components/schemas/GitHubConnectLinks" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /api/github/account/repos:
+    get:
+      tags: [github]
+      operationId: listGitHubAccountRepos
+      summary: Repos you can add
+      description: |
+        The repos the connected GitHub account can write to through the
+        Celiador App's installations, for a picker; `linked` marks the ones
+        already among your repos. Add one with `POST /api/tasks/repos`.
+      responses:
+        "200":
+          description: The repos, sorted by owner/name.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GitHubRepoList" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: GitHub isn't connected, or the connection expired (`needs` is `github-connect`).
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RepoLinkRefusal" }
         "503": { $ref: "#/components/responses/Unavailable" }
 
   /api/github/callback:
@@ -3278,6 +3296,31 @@ components:
         connected: { type: boolean }
         login: { type: string }
         connectedAt: { type: string, format: date-time }
+    GitHubConnectLinks:
+      type: object
+      required: [authorizeUrl, installUrl, expiresIn]
+      properties:
+        authorizeUrl: { type: string, format: uri }
+        installUrl: { type: string, format: uri }
+        expiresIn: { type: integer, description: "Seconds." }
+    GitHubRepoChoice:
+      type: object
+      required: [url, owner, name, private, linked]
+      properties:
+        url: { type: string }
+        owner: { type: string }
+        name: { type: string }
+        private: { type: boolean }
+        defaultBranch: { type: string }
+        linked: { type: boolean, description: "Already one of your repos." }
+    GitHubRepoList:
+      type: object
+      required: [login, repos]
+      properties:
+        login: { type: string }
+        repos:
+          type: array
+          items: { $ref: "#/components/schemas/GitHubRepoChoice" }
 
     # ---------------------------------------------------------- releases
     ReleaseAsset:

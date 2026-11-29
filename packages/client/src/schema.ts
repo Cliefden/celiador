@@ -997,6 +997,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/github/account/repos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Repos you can add
+         * @description The repos the connected GitHub account can write to through the
+         *     Celiador App's installations, for a picker; `linked` marks the ones
+         *     already among your repos. Add one with `POST /api/tasks/repos`.
+         */
+        get: operations["listGitHubAccountRepos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/github/callback": {
         parameters: {
             query?: never;
@@ -2340,6 +2362,27 @@ export interface components {
             login?: string;
             /** Format: date-time */
             connectedAt?: string;
+        };
+        GitHubConnectLinks: {
+            /** Format: uri */
+            authorizeUrl: string;
+            /** Format: uri */
+            installUrl: string;
+            /** @description Seconds. */
+            expiresIn: number;
+        };
+        GitHubRepoChoice: {
+            url: string;
+            owner: string;
+            name: string;
+            private: boolean;
+            defaultBranch?: string;
+            /** @description Already one of your repos. */
+            linked: boolean;
+        };
+        GitHubRepoList: {
+            login: string;
+            repos: components["schemas"]["GitHubRepoChoice"][];
         };
         ReleaseAsset: {
             file: string;
@@ -4277,18 +4320,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        /** Format: uri */
-                        authorizeUrl: string;
-                        /** Format: uri */
-                        installUrl: string;
-                        /** @description Seconds. */
-                        expiresIn: number;
-                    };
+                    "application/json": components["schemas"]["GitHubConnectLinks"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listGitHubAccountRepos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The repos, sorted by owner/name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubRepoList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description GitHub isn't connected, or the connection expired (`needs` is `github-connect`). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepoLinkRefusal"];
+                };
+            };
             503: components["responses"]["Unavailable"];
         };
     };
