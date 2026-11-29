@@ -1,8 +1,9 @@
 name: Auto-retry deploy on SSH timeout
 
-# Some runners can't reach the box on port 22: the deploy fails with
-# "ssh-keyscan: no answer from the VPS" (the Configure SSH step) or ssh's own
-# "Connection timed out", and `gh run rerun --failed` on a fresh runner works
+# Some runners can't reach the box on port 22: the deploy fails with ssh's
+# "Connection timed out" (the first ssh/rsync; the host keys are pinned, so
+# nothing contacts the box earlier — "ssh-keyscan: no answer from the VPS" is
+# from runs before that), and `gh run rerun --failed` on a fresh runner works
 # (#160, after Celindor's auto-retry-deploy.yml). This does that rerun:
 #
 # - only for a failed job whose log shows one of those messages, so a real
