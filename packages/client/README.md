@@ -187,4 +187,9 @@ extension) and `TaskList`. Enums there are RawRepresentable structs, so a
 `switch` needs a `default`, and unknown values read as their raw value.
 Required fields are strict: the daemon brings older persisted data up to the
 contract when it loads it (`normalizeUsage` in `daemon/src/sessions/store.ts`).
-Still hand-written: session events, chats, profile, `Me` and usage periods.
+`SessionEvent` wraps the generated enum (`payload`) behind the flat accessors
+the screens read (`text`, `name`, `input`, …). A frame the contract can't
+decode, whether a newer kind or an off-contract one, is kept as `.unknown`
+with its raw JSON, and the accessors read that, so the log never loses a
+frame. `JSONValue` is the generated one. Still hand-written: chats, profile,
+`Me` and usage periods.

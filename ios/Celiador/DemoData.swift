@@ -165,15 +165,15 @@ enum DemoData {
         guard taskId == readyTaskId else { return [] }
         let json = """
         [
-          {"seq":1,"kind":"tool","callId":"c1","name":"Read","input":{"file_path":"Celiador/SessionView.swift"}},
-          {"seq":2,"kind":"toolResult","callId":"c1","ok":true},
-          {"seq":3,"kind":"tool","callId":"c2","name":"Read","input":{"file_path":"Shared/Api.swift"}},
-          {"seq":4,"kind":"toolResult","callId":"c2","ok":true},
-          {"seq":5,"kind":"tool","callId":"c3","name":"Edit","input":{"file_path":"Celiador/SessionView.swift"}},
-          {"seq":6,"kind":"tool","callId":"c4","name":"Edit","input":{"file_path":"Shared/Api.swift"}},
-          {"seq":7,"kind":"tool","callId":"c5","name":"Edit","input":{"file_path":"Shared/Models.swift"}},
-          {"seq":8,"kind":"tool","callId":"c6","name":"Bash","input":{"command":"xcodebuild -scheme Celiador -destination 'generic/platform=iOS Simulator' build"}},
-          {"seq":9,"kind":"toolResult","callId":"c6","ok":true}
+          {"seq":1,"at":"2026-11-29T10:00:01Z","kind":"tool","callId":"c1","name":"Read","input":{"file_path":"Celiador/SessionView.swift"}},
+          {"seq":2,"at":"2026-11-29T10:00:02Z","kind":"toolResult","callId":"c1","ok":true},
+          {"seq":3,"at":"2026-11-29T10:00:03Z","kind":"tool","callId":"c2","name":"Read","input":{"file_path":"Shared/Api.swift"}},
+          {"seq":4,"at":"2026-11-29T10:00:04Z","kind":"toolResult","callId":"c2","ok":true},
+          {"seq":5,"at":"2026-11-29T10:00:05Z","kind":"tool","callId":"c3","name":"Edit","input":{"file_path":"Celiador/SessionView.swift"}},
+          {"seq":6,"at":"2026-11-29T10:00:06Z","kind":"tool","callId":"c4","name":"Edit","input":{"file_path":"Shared/Api.swift"}},
+          {"seq":7,"at":"2026-11-29T10:00:07Z","kind":"tool","callId":"c5","name":"Edit","input":{"file_path":"Shared/Models.swift"}},
+          {"seq":8,"at":"2026-11-29T10:00:08Z","kind":"tool","callId":"c6","name":"Bash","input":{"command":"xcodebuild -scheme Celiador -destination 'generic/platform=iOS Simulator' build"}},
+          {"seq":9,"at":"2026-11-29T10:00:09Z","kind":"toolResult","callId":"c6","ok":true}
         ]
         """
         return (try? JSONDecoder().decode([SessionEvent].self, from: Data(json.utf8))) ?? []
