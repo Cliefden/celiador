@@ -7,7 +7,8 @@
 // Types for components.schemas only, standard library only (no Foundation),
 // so it compiles into the app, the widgets and the Live Activity alike.
 // Unknown enum values and unknown `kind`s decode instead of failing: the
-// API is additive-only (packages/client/README.md).
+// API is additive-only (packages/client/README.md). A malformed optional
+// property decodes as nil rather than failing its object.
 
 /// The daemon's API types (packages/client/openapi.yaml, components.schemas).
 public enum CeliadorAPI {
@@ -113,6 +114,15 @@ public enum CeliadorAPI {
             self.method = method
         }
 
+        enum CodingKeys: String, CodingKey {
+            case method
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.method = (try? container.decodeIfPresent(CeliadorAPI.MergeRequest.Method.self, forKey: .method)) ?? nil
+        }
+
         /// Unknown values decode too (the API is additive): compare against the
         /// constants below and keep a fallback for the rest.
         public struct Method: RawRepresentable, Codable, Hashable, Sendable {
@@ -151,6 +161,13 @@ public enum CeliadorAPI {
             case requestId = "request_id"
         }
 
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.type = try container.decode(String.self, forKey: .type)
+            self.error = try container.decode(CeliadorAPI.AnthropicError.Error.self, forKey: .error)
+            self.requestId = (try? container.decodeIfPresent(String.self, forKey: .requestId)) ?? nil
+        }
+
         public struct Error: Codable, Sendable, Equatable {
             /// `authentication_error`, `permission_error`, `rate_limit_error`, `overloaded_error`, or upstream's own.
             public var type: String
@@ -176,6 +193,17 @@ public enum CeliadorAPI {
         ) {
             self.count = count
             self.lastAt = lastAt
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case count
+            case lastAt
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.count = try container.decode(Int.self, forKey: .count)
+            self.lastAt = (try? container.decodeIfPresent(String.self, forKey: .lastAt)) ?? nil
         }
     }
 
@@ -206,6 +234,27 @@ public enum CeliadorAPI {
             self.commit = commit
             self.pid = pid
             self.failures = failures
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case ok
+            case name
+            case version
+            case env
+            case commit
+            case pid
+            case failures
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.ok = try container.decode(Bool.self, forKey: .ok)
+            self.name = try container.decode(String.self, forKey: .name)
+            self.version = try container.decode(String.self, forKey: .version)
+            self.env = try container.decode(String.self, forKey: .env)
+            self.commit = (try? container.decodeIfPresent(String.self, forKey: .commit)) ?? nil
+            self.pid = try container.decode(Int.self, forKey: .pid)
+            self.failures = try container.decode(CeliadorAPI.Health.Failures.self, forKey: .failures)
         }
 
         /// Background failure counters since the process started.
@@ -273,6 +322,21 @@ public enum CeliadorAPI {
             self.supabaseUrl = supabaseUrl
             self.supabaseAnonKey = supabaseAnonKey
             self.signIn = signIn
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case authMode
+            case supabaseUrl
+            case supabaseAnonKey
+            case signIn
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.authMode = try container.decode(CeliadorAPI.AuthMode.self, forKey: .authMode)
+            self.supabaseUrl = (try? container.decodeIfPresent(String.self, forKey: .supabaseUrl)) ?? nil
+            self.supabaseAnonKey = (try? container.decodeIfPresent(String.self, forKey: .supabaseAnonKey)) ?? nil
+            self.signIn = (try? container.decodeIfPresent(CeliadorAPI.SignInMethods.self, forKey: .signIn)) ?? nil
         }
     }
 
@@ -481,6 +545,12 @@ public enum CeliadorAPI {
             case messages
             case maxTokens = "max_tokens"
         }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.messages = try container.decode([CeliadorAPI.AnthropicMessage].self, forKey: .messages)
+            self.maxTokens = (try? container.decodeIfPresent(Int.self, forKey: .maxTokens)) ?? nil
+        }
     }
 
     /// An Anthropic Messages API request. `model` is honoured only when the
@@ -525,11 +595,11 @@ public enum CeliadorAPI {
 
         public init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
-            self.model = try container.decodeIfPresent(String.self, forKey: .model)
-            self.maxTokens = try container.decodeIfPresent(Int.self, forKey: .maxTokens)
-            self.stream = try container.decodeIfPresent(Bool.self, forKey: .stream)
-            self.system = try container.decodeIfPresent(CeliadorAPI.GatewayMessagesRequest.System.self, forKey: .system)
-            self.tools = try container.decodeIfPresent([CeliadorAPI.GatewayMessagesRequest.ToolsItem].self, forKey: .tools)
+            self.model = (try? container.decodeIfPresent(String.self, forKey: .model)) ?? nil
+            self.maxTokens = (try? container.decodeIfPresent(Int.self, forKey: .maxTokens)) ?? nil
+            self.stream = (try? container.decodeIfPresent(Bool.self, forKey: .stream)) ?? nil
+            self.system = (try? container.decodeIfPresent(CeliadorAPI.GatewayMessagesRequest.System.self, forKey: .system)) ?? nil
+            self.tools = (try? container.decodeIfPresent([CeliadorAPI.GatewayMessagesRequest.ToolsItem].self, forKey: .tools)) ?? nil
             self.messages = try container.decode([CeliadorAPI.GatewayMessagesRequest.MessagesItem].self, forKey: .messages)
             let all = try decoder.container(keyedBy: CeliadorAPI.AnyCodingKey.self)
             var extra: [String: CeliadorAPI.JSONValue] = [:]
@@ -597,7 +667,7 @@ public enum CeliadorAPI {
             public init(from decoder: any Decoder) throws {
                 let container = try decoder.container(keyedBy: CodingKeys.self)
                 self.name = try container.decode(String.self, forKey: .name)
-                self.type = try container.decodeIfPresent(String.self, forKey: .type)
+                self.type = (try? container.decodeIfPresent(String.self, forKey: .type)) ?? nil
                 let all = try decoder.container(keyedBy: CeliadorAPI.AnyCodingKey.self)
                 var extra: [String: CeliadorAPI.JSONValue] = [:]
                 for key in all.allKeys where CodingKeys(rawValue: key.stringValue) == nil {
@@ -746,6 +816,19 @@ public enum CeliadorAPI {
             self.suffix = suffix
             self.language = language
         }
+
+        enum CodingKeys: String, CodingKey {
+            case prefix
+            case suffix
+            case language
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.prefix = (try? container.decodeIfPresent(String.self, forKey: .prefix)) ?? nil
+            self.suffix = (try? container.decodeIfPresent(String.self, forKey: .suffix)) ?? nil
+            self.language = (try? container.decodeIfPresent(String.self, forKey: .language)) ?? nil
+        }
     }
 
     public struct CompleteResponse: Codable, Sendable, Equatable {
@@ -869,6 +952,31 @@ public enum CeliadorAPI {
             self.pr = pr
         }
 
+        enum CodingKeys: String, CodingKey {
+            case url
+            case owner
+            case name
+            case branch
+            case base
+            case existingBranch
+            case pushable
+            case remoteSha
+            case pr
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.url = try container.decode(String.self, forKey: .url)
+            self.owner = (try? container.decodeIfPresent(String.self, forKey: .owner)) ?? nil
+            self.name = (try? container.decodeIfPresent(String.self, forKey: .name)) ?? nil
+            self.branch = try container.decode(String.self, forKey: .branch)
+            self.base = try container.decode(String.self, forKey: .base)
+            self.existingBranch = try container.decode(Bool.self, forKey: .existingBranch)
+            self.pushable = try container.decode(Bool.self, forKey: .pushable)
+            self.remoteSha = try container.decode(String.self, forKey: .remoteSha)
+            self.pr = (try? container.decodeIfPresent(CeliadorAPI.SessionRepo.Pr.self, forKey: .pr)) ?? nil
+        }
+
         public struct Pr: Codable, Sendable, Equatable {
             public var number: Int
             public var url: String
@@ -927,6 +1035,39 @@ public enum CeliadorAPI {
             self.usage = usage
             self.repo = repo
         }
+
+        enum CodingKeys: String, CodingKey {
+            case id
+            case userId
+            case title
+            case origin
+            case runner
+            case state
+            case runnerConnected
+            case lastSeq
+            case createdAt
+            case updatedAt
+            case mirrorKey
+            case usage
+            case repo
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.id = try container.decode(String.self, forKey: .id)
+            self.userId = try container.decode(String.self, forKey: .userId)
+            self.title = try container.decode(String.self, forKey: .title)
+            self.origin = try container.decode(CeliadorAPI.SessionOrigin.self, forKey: .origin)
+            self.runner = try container.decode(CeliadorAPI.SessionRunner.self, forKey: .runner)
+            self.state = try container.decode(CeliadorAPI.SessionState.self, forKey: .state)
+            self.runnerConnected = try container.decode(Bool.self, forKey: .runnerConnected)
+            self.lastSeq = try container.decode(Int.self, forKey: .lastSeq)
+            self.createdAt = try container.decode(String.self, forKey: .createdAt)
+            self.updatedAt = try container.decode(String.self, forKey: .updatedAt)
+            self.mirrorKey = (try? container.decodeIfPresent(String.self, forKey: .mirrorKey)) ?? nil
+            self.usage = (try? container.decodeIfPresent(CeliadorAPI.Usage.self, forKey: .usage)) ?? nil
+            self.repo = (try? container.decodeIfPresent(CeliadorAPI.SessionRepo.self, forKey: .repo)) ?? nil
+        }
     }
 
     public struct SessionEnvelope: Codable, Sendable, Equatable {
@@ -982,6 +1123,27 @@ public enum CeliadorAPI {
             self.repo = repo
         }
 
+        enum CodingKeys: String, CodingKey {
+            case title
+            case origin
+            case runner
+            case mirrorKey
+            case taskId
+            case prompt
+            case repo
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.title = (try? container.decodeIfPresent(String.self, forKey: .title)) ?? nil
+            self.origin = (try? container.decodeIfPresent(CeliadorAPI.SessionOrigin.self, forKey: .origin)) ?? nil
+            self.runner = (try? container.decodeIfPresent(CeliadorAPI.SessionRunner.self, forKey: .runner)) ?? nil
+            self.mirrorKey = (try? container.decodeIfPresent(String.self, forKey: .mirrorKey)) ?? nil
+            self.taskId = (try? container.decodeIfPresent(String.self, forKey: .taskId)) ?? nil
+            self.prompt = (try? container.decodeIfPresent(String.self, forKey: .prompt)) ?? nil
+            self.repo = (try? container.decodeIfPresent(CeliadorAPI.CreateSessionRequest.Repo.self, forKey: .repo)) ?? nil
+        }
+
         /// Required for `runner = server`.
         public struct Repo: Codable, Sendable, Equatable {
             /// `https://github.com/<owner>/<name>` (optionally `.git`); cloud runs check out github.com repositories only (400 otherwise).
@@ -998,6 +1160,19 @@ public enum CeliadorAPI {
                 self.url = url
                 self.branch = branch
                 self.existingBranch = existingBranch
+            }
+
+            enum CodingKeys: String, CodingKey {
+                case url
+                case branch
+                case existingBranch
+            }
+
+            public init(from decoder: any Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.url = try container.decode(String.self, forKey: .url)
+                self.branch = (try? container.decodeIfPresent(String.self, forKey: .branch)) ?? nil
+                self.existingBranch = (try? container.decodeIfPresent(Bool.self, forKey: .existingBranch)) ?? nil
             }
         }
     }
@@ -1030,6 +1205,27 @@ public enum CeliadorAPI {
             self.defaultBranch = defaultBranch
             self.`private` = `private`
         }
+
+        enum CodingKeys: String, CodingKey {
+            case url
+            case owner
+            case name
+            case app
+            case verified
+            case defaultBranch
+            case `private`
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.url = try container.decode(String.self, forKey: .url)
+            self.owner = try container.decode(String.self, forKey: .owner)
+            self.name = try container.decode(String.self, forKey: .name)
+            self.app = try container.decode(Bool.self, forKey: .app)
+            self.verified = try container.decode(Bool.self, forKey: .verified)
+            self.defaultBranch = (try? container.decodeIfPresent(String.self, forKey: .defaultBranch)) ?? nil
+            self.`private` = (try? container.decodeIfPresent(Bool.self, forKey: .`private`)) ?? nil
+        }
     }
 
     public struct CloudBranches: Codable, Sendable, Equatable {
@@ -1042,6 +1238,17 @@ public enum CeliadorAPI {
         ) {
             self.branches = branches
             self.defaultBranch = defaultBranch
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case branches
+            case defaultBranch
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.branches = try container.decode([String].self, forKey: .branches)
+            self.defaultBranch = (try? container.decodeIfPresent(String.self, forKey: .defaultBranch)) ?? nil
         }
     }
 
@@ -1219,6 +1426,25 @@ public enum CeliadorAPI {
             self.name = name
             self.input = input
         }
+
+        enum CodingKeys: String, CodingKey {
+            case seq
+            case at
+            case kind
+            case callId
+            case name
+            case input
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.seq = try container.decode(Int.self, forKey: .seq)
+            self.at = try container.decode(String.self, forKey: .at)
+            self.kind = try container.decode(String.self, forKey: .kind)
+            self.callId = try container.decode(String.self, forKey: .callId)
+            self.name = try container.decode(String.self, forKey: .name)
+            self.input = (try? container.decodeIfPresent(CeliadorAPI.JSONValue.self, forKey: .input)) ?? nil
+        }
     }
 
     public struct SessionEventToolResult: Codable, Sendable, Equatable {
@@ -1273,6 +1499,29 @@ public enum CeliadorAPI {
             self.path = path
             self.preview = preview
         }
+
+        enum CodingKeys: String, CodingKey {
+            case seq
+            case at
+            case kind
+            case requestId
+            case approvalKind
+            case title
+            case path
+            case preview
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.seq = try container.decode(Int.self, forKey: .seq)
+            self.at = try container.decode(String.self, forKey: .at)
+            self.kind = try container.decode(String.self, forKey: .kind)
+            self.requestId = try container.decode(String.self, forKey: .requestId)
+            self.approvalKind = try container.decode(String.self, forKey: .approvalKind)
+            self.title = (try? container.decodeIfPresent(String.self, forKey: .title)) ?? nil
+            self.path = (try? container.decodeIfPresent(String.self, forKey: .path)) ?? nil
+            self.preview = (try? container.decodeIfPresent(String.self, forKey: .preview)) ?? nil
+        }
     }
 
     public struct SessionEventQuestion: Codable, Sendable, Equatable {
@@ -1297,6 +1546,25 @@ public enum CeliadorAPI {
             self.requestId = requestId
             self.prompt = prompt
             self.choices = choices
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case seq
+            case at
+            case kind
+            case requestId
+            case prompt
+            case choices
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.seq = try container.decode(Int.self, forKey: .seq)
+            self.at = try container.decode(String.self, forKey: .at)
+            self.kind = try container.decode(String.self, forKey: .kind)
+            self.requestId = try container.decode(String.self, forKey: .requestId)
+            self.prompt = try container.decode(String.self, forKey: .prompt)
+            self.choices = (try? container.decodeIfPresent([String].self, forKey: .choices)) ?? nil
         }
     }
 
@@ -1542,6 +1810,21 @@ public enum CeliadorAPI {
             self.name = name
             self.input = input
         }
+
+        enum CodingKeys: String, CodingKey {
+            case kind
+            case callId
+            case name
+            case input
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.kind = try container.decode(String.self, forKey: .kind)
+            self.callId = try container.decode(String.self, forKey: .callId)
+            self.name = try container.decode(String.self, forKey: .name)
+            self.input = (try? container.decodeIfPresent(CeliadorAPI.JSONValue.self, forKey: .input)) ?? nil
+        }
     }
 
     public struct RunnerEventToolResult: Codable, Sendable, Equatable {
@@ -1585,6 +1868,25 @@ public enum CeliadorAPI {
             self.path = path
             self.preview = preview
         }
+
+        enum CodingKeys: String, CodingKey {
+            case kind
+            case requestId
+            case approvalKind
+            case title
+            case path
+            case preview
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.kind = try container.decode(String.self, forKey: .kind)
+            self.requestId = try container.decode(String.self, forKey: .requestId)
+            self.approvalKind = try container.decode(String.self, forKey: .approvalKind)
+            self.title = (try? container.decodeIfPresent(String.self, forKey: .title)) ?? nil
+            self.path = (try? container.decodeIfPresent(String.self, forKey: .path)) ?? nil
+            self.preview = (try? container.decodeIfPresent(String.self, forKey: .preview)) ?? nil
+        }
     }
 
     /// The run waits for an answer (`POST /answers/{requestId}`).
@@ -1604,6 +1906,21 @@ public enum CeliadorAPI {
             self.requestId = requestId
             self.prompt = prompt
             self.choices = choices
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case kind
+            case requestId
+            case prompt
+            case choices
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.kind = try container.decode(String.self, forKey: .kind)
+            self.requestId = try container.decode(String.self, forKey: .requestId)
+            self.prompt = try container.decode(String.self, forKey: .prompt)
+            self.choices = (try? container.decodeIfPresent([String].self, forKey: .choices)) ?? nil
         }
     }
 
@@ -1929,6 +2246,19 @@ public enum CeliadorAPI {
             self.requestId = requestId
             self.path = path
         }
+
+        enum CodingKeys: String, CodingKey {
+            case kind
+            case requestId
+            case path
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.kind = try container.decode(String.self, forKey: .kind)
+            self.requestId = try container.decode(String.self, forKey: .requestId)
+            self.path = (try? container.decodeIfPresent(String.self, forKey: .path)) ?? nil
+        }
     }
 
     public struct CommandGitCommit: Codable, Sendable, Equatable {
@@ -1947,6 +2277,21 @@ public enum CeliadorAPI {
             self.requestId = requestId
             self.message = message
             self.paths = paths
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case kind
+            case requestId
+            case message
+            case paths
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.kind = try container.decode(String.self, forKey: .kind)
+            self.requestId = try container.decode(String.self, forKey: .requestId)
+            self.message = try container.decode(String.self, forKey: .message)
+            self.paths = (try? container.decodeIfPresent([String].self, forKey: .paths)) ?? nil
         }
     }
 
@@ -1999,6 +2344,23 @@ public enum CeliadorAPI {
             self.body = body
             self.base = base
         }
+
+        enum CodingKeys: String, CodingKey {
+            case kind
+            case requestId
+            case title
+            case body
+            case base
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.kind = try container.decode(String.self, forKey: .kind)
+            self.requestId = try container.decode(String.self, forKey: .requestId)
+            self.title = try container.decode(String.self, forKey: .title)
+            self.body = (try? container.decodeIfPresent(String.self, forKey: .body)) ?? nil
+            self.base = (try? container.decodeIfPresent(String.self, forKey: .base)) ?? nil
+        }
     }
 
     public struct CommandGitMerge: Codable, Sendable, Equatable {
@@ -2018,6 +2380,21 @@ public enum CeliadorAPI {
             self.requestId = requestId
             self.method = method
             self.head = head
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case kind
+            case requestId
+            case method
+            case head
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.kind = try container.decode(String.self, forKey: .kind)
+            self.requestId = try container.decode(String.self, forKey: .requestId)
+            self.method = (try? container.decodeIfPresent(CeliadorAPI.CommandGitMerge.Method.self, forKey: .method)) ?? nil
+            self.head = (try? container.decodeIfPresent(String.self, forKey: .head)) ?? nil
         }
 
         /// Unknown values decode too (the API is additive): compare against the
@@ -2049,6 +2426,19 @@ public enum CeliadorAPI {
             self.name = name
             self.type = type
             self.size = size
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case name
+            case type
+            case size
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.name = try container.decode(String.self, forKey: .name)
+            self.type = try container.decode(CeliadorAPI.FsEntry.TypeValue.self, forKey: .type)
+            self.size = (try? container.decodeIfPresent(Int.self, forKey: .size)) ?? nil
         }
 
         /// Unknown values decode too (the API is additive): compare against the
@@ -2132,6 +2522,41 @@ public enum CeliadorAPI {
             self.created = created
             self.merged = merged
         }
+
+        enum CodingKeys: String, CodingKey {
+            case ok
+            case error
+            case entries
+            case content
+            case encoding
+            case truncated
+            case branch
+            case files
+            case patch
+            case sha
+            case remote
+            case url
+            case created
+            case merged
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.ok = try container.decode(Bool.self, forKey: .ok)
+            self.error = (try? container.decodeIfPresent(String.self, forKey: .error)) ?? nil
+            self.entries = (try? container.decodeIfPresent([CeliadorAPI.FsEntry].self, forKey: .entries)) ?? nil
+            self.content = (try? container.decodeIfPresent(String.self, forKey: .content)) ?? nil
+            self.encoding = (try? container.decodeIfPresent(String.self, forKey: .encoding)) ?? nil
+            self.truncated = (try? container.decodeIfPresent(Bool.self, forKey: .truncated)) ?? nil
+            self.branch = (try? container.decodeIfPresent(String.self, forKey: .branch)) ?? nil
+            self.files = (try? container.decodeIfPresent([CeliadorAPI.GitFileStatus].self, forKey: .files)) ?? nil
+            self.patch = (try? container.decodeIfPresent(String.self, forKey: .patch)) ?? nil
+            self.sha = (try? container.decodeIfPresent(String.self, forKey: .sha)) ?? nil
+            self.remote = (try? container.decodeIfPresent(String.self, forKey: .remote)) ?? nil
+            self.url = (try? container.decodeIfPresent(String.self, forKey: .url)) ?? nil
+            self.created = (try? container.decodeIfPresent(Bool.self, forKey: .created)) ?? nil
+            self.merged = (try? container.decodeIfPresent(Bool.self, forKey: .merged)) ?? nil
+        }
     }
 
     /// A runner's reply to a command, posted on the event channel. Never logged.
@@ -2192,6 +2617,45 @@ public enum CeliadorAPI {
             self.created = created
             self.merged = merged
         }
+
+        enum CodingKeys: String, CodingKey {
+            case kind
+            case requestId
+            case ok
+            case error
+            case entries
+            case content
+            case encoding
+            case truncated
+            case branch
+            case files
+            case patch
+            case sha
+            case remote
+            case url
+            case created
+            case merged
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.kind = try container.decode(String.self, forKey: .kind)
+            self.requestId = try container.decode(String.self, forKey: .requestId)
+            self.ok = try container.decode(Bool.self, forKey: .ok)
+            self.error = (try? container.decodeIfPresent(String.self, forKey: .error)) ?? nil
+            self.entries = (try? container.decodeIfPresent([CeliadorAPI.FsEntry].self, forKey: .entries)) ?? nil
+            self.content = (try? container.decodeIfPresent(String.self, forKey: .content)) ?? nil
+            self.encoding = (try? container.decodeIfPresent(String.self, forKey: .encoding)) ?? nil
+            self.truncated = (try? container.decodeIfPresent(Bool.self, forKey: .truncated)) ?? nil
+            self.branch = (try? container.decodeIfPresent(String.self, forKey: .branch)) ?? nil
+            self.files = (try? container.decodeIfPresent([CeliadorAPI.GitFileStatus].self, forKey: .files)) ?? nil
+            self.patch = (try? container.decodeIfPresent(String.self, forKey: .patch)) ?? nil
+            self.sha = (try? container.decodeIfPresent(String.self, forKey: .sha)) ?? nil
+            self.remote = (try? container.decodeIfPresent(String.self, forKey: .remote)) ?? nil
+            self.url = (try? container.decodeIfPresent(String.self, forKey: .url)) ?? nil
+            self.created = (try? container.decodeIfPresent(Bool.self, forKey: .created)) ?? nil
+            self.merged = (try? container.decodeIfPresent(Bool.self, forKey: .merged)) ?? nil
+        }
     }
 
     public struct FileContent: Codable, Sendable, Equatable {
@@ -2237,6 +2701,17 @@ public enum CeliadorAPI {
             self.branch = branch
             self.files = files
         }
+
+        enum CodingKeys: String, CodingKey {
+            case branch
+            case files
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.branch = (try? container.decodeIfPresent(String.self, forKey: .branch)) ?? nil
+            self.files = try container.decode([CeliadorAPI.GitFileStatus].self, forKey: .files)
+        }
     }
 
     public struct WorkspaceEntry: Codable, Sendable, Equatable {
@@ -2252,6 +2727,19 @@ public enum CeliadorAPI {
             self.name = name
             self.remoteUrl = remoteUrl
             self.branch = branch
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case name
+            case remoteUrl
+            case branch
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.name = try container.decode(String.self, forKey: .name)
+            self.remoteUrl = try container.decode(String.self, forKey: .remoteUrl)
+            self.branch = (try? container.decodeIfPresent(String.self, forKey: .branch)) ?? nil
         }
     }
 
@@ -2316,6 +2804,25 @@ public enum CeliadorAPI {
             self.branch = branch
             self.prompt = prompt
         }
+
+        enum CodingKeys: String, CodingKey {
+            case kind
+            case requestId
+            case remoteUrl
+            case name
+            case branch
+            case prompt
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.kind = try container.decode(String.self, forKey: .kind)
+            self.requestId = try container.decode(String.self, forKey: .requestId)
+            self.remoteUrl = try container.decode(String.self, forKey: .remoteUrl)
+            self.name = (try? container.decodeIfPresent(String.self, forKey: .name)) ?? nil
+            self.branch = (try? container.decodeIfPresent(String.self, forKey: .branch)) ?? nil
+            self.prompt = try container.decode(String.self, forKey: .prompt)
+        }
     }
 
     /// Run a queued agent task in its own worktree.
@@ -2352,6 +2859,31 @@ public enum CeliadorAPI {
             self.title = title
             self.issue = issue
             self.commented = commented
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case kind
+            case taskId
+            case remoteUrl
+            case name
+            case branch
+            case prompt
+            case title
+            case issue
+            case commented
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.kind = try container.decode(String.self, forKey: .kind)
+            self.taskId = try container.decode(String.self, forKey: .taskId)
+            self.remoteUrl = try container.decode(String.self, forKey: .remoteUrl)
+            self.name = (try? container.decodeIfPresent(String.self, forKey: .name)) ?? nil
+            self.branch = try container.decode(String.self, forKey: .branch)
+            self.prompt = try container.decode(String.self, forKey: .prompt)
+            self.title = try container.decode(String.self, forKey: .title)
+            self.issue = (try? container.decodeIfPresent(CeliadorAPI.EditorTaskRequest.Issue.self, forKey: .issue)) ?? nil
+            self.commented = (try? container.decodeIfPresent(Bool.self, forKey: .commented)) ?? nil
         }
 
         public struct Issue: Codable, Sendable, Equatable {
@@ -2444,6 +2976,23 @@ public enum CeliadorAPI {
             self.choices = choices
         }
 
+        enum CodingKeys: String, CodingKey {
+            case kind
+            case requestId
+            case text
+            case preview
+            case choices
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.kind = try container.decode(CeliadorAPI.TaskAwaiting.Kind.self, forKey: .kind)
+            self.requestId = try container.decode(String.self, forKey: .requestId)
+            self.text = try container.decode(String.self, forKey: .text)
+            self.preview = (try? container.decodeIfPresent(String.self, forKey: .preview)) ?? nil
+            self.choices = (try? container.decodeIfPresent([String].self, forKey: .choices)) ?? nil
+        }
+
         /// Unknown values decode too (the API is additive): compare against the
         /// constants below and keep a fallback for the rest.
         public struct Kind: RawRepresentable, Codable, Hashable, Sendable {
@@ -2505,6 +3054,29 @@ public enum CeliadorAPI {
             self.checks = checks
             self.mergeable = mergeable
             self.updatedAt = updatedAt
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case number
+            case url
+            case additions
+            case deletions
+            case changedFiles
+            case checks
+            case mergeable
+            case updatedAt
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.number = try container.decode(Int.self, forKey: .number)
+            self.url = try container.decode(String.self, forKey: .url)
+            self.additions = (try? container.decodeIfPresent(Int.self, forKey: .additions)) ?? nil
+            self.deletions = (try? container.decodeIfPresent(Int.self, forKey: .deletions)) ?? nil
+            self.changedFiles = (try? container.decodeIfPresent(Int.self, forKey: .changedFiles)) ?? nil
+            self.checks = (try? container.decodeIfPresent(CeliadorAPI.TaskChecks.self, forKey: .checks)) ?? nil
+            self.mergeable = (try? container.decodeIfPresent(Bool.self, forKey: .mergeable)) ?? nil
+            self.updatedAt = try container.decode(String.self, forKey: .updatedAt)
         }
     }
 
@@ -2587,6 +3159,59 @@ public enum CeliadorAPI {
             self.usage = usage
         }
 
+        enum CodingKeys: String, CodingKey {
+            case id
+            case repo
+            case issue
+            case title
+            case prompt
+            case branch
+            case source
+            case state
+            case sessionId
+            case prUrl
+            case error
+            case createdAt
+            case updatedAt
+            case runner
+            case dispatchedAt
+            case dispatches
+            case machine
+            case startedAt
+            case finishedAt
+            case activity
+            case awaiting
+            case pr
+            case usage
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.id = try container.decode(String.self, forKey: .id)
+            self.repo = try container.decode(CeliadorAPI.TaskRepo.self, forKey: .repo)
+            self.issue = (try? container.decodeIfPresent(CeliadorAPI.TaskIssue.self, forKey: .issue)) ?? nil
+            self.title = try container.decode(String.self, forKey: .title)
+            self.prompt = try container.decode(String.self, forKey: .prompt)
+            self.branch = try container.decode(String.self, forKey: .branch)
+            self.source = try container.decode(CeliadorAPI.Task.Source.self, forKey: .source)
+            self.state = try container.decode(CeliadorAPI.TaskState.self, forKey: .state)
+            self.sessionId = (try? container.decodeIfPresent(String.self, forKey: .sessionId)) ?? nil
+            self.prUrl = (try? container.decodeIfPresent(String.self, forKey: .prUrl)) ?? nil
+            self.error = (try? container.decodeIfPresent(String.self, forKey: .error)) ?? nil
+            self.createdAt = try container.decode(String.self, forKey: .createdAt)
+            self.updatedAt = try container.decode(String.self, forKey: .updatedAt)
+            self.runner = (try? container.decodeIfPresent(CeliadorAPI.Task.Runner.self, forKey: .runner)) ?? nil
+            self.dispatchedAt = (try? container.decodeIfPresent(String.self, forKey: .dispatchedAt)) ?? nil
+            self.dispatches = (try? container.decodeIfPresent(Int.self, forKey: .dispatches)) ?? nil
+            self.machine = (try? container.decodeIfPresent(String.self, forKey: .machine)) ?? nil
+            self.startedAt = (try? container.decodeIfPresent(String.self, forKey: .startedAt)) ?? nil
+            self.finishedAt = (try? container.decodeIfPresent(String.self, forKey: .finishedAt)) ?? nil
+            self.activity = (try? container.decodeIfPresent(String.self, forKey: .activity)) ?? nil
+            self.awaiting = (try? container.decodeIfPresent(CeliadorAPI.TaskAwaiting.self, forKey: .awaiting)) ?? nil
+            self.pr = (try? container.decodeIfPresent(CeliadorAPI.TaskPullRequest.self, forKey: .pr)) ?? nil
+            self.usage = (try? container.decodeIfPresent(CeliadorAPI.Usage.self, forKey: .usage)) ?? nil
+        }
+
         /// Unknown values decode too (the API is additive): compare against the
         /// constants below and keep a fallback for the rest.
         public struct Source: RawRepresentable, Codable, Hashable, Sendable {
@@ -2629,6 +3254,17 @@ public enum CeliadorAPI {
             self.task = task
             self.deduped = deduped
         }
+
+        enum CodingKeys: String, CodingKey {
+            case task
+            case deduped
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.task = try container.decode(CeliadorAPI.Task.self, forKey: .task)
+            self.deduped = (try? container.decodeIfPresent(Bool.self, forKey: .deduped)) ?? nil
+        }
     }
 
     public struct RepoLink: Codable, Sendable, Equatable {
@@ -2646,6 +3282,19 @@ public enum CeliadorAPI {
             self.url = url
             self.verified = verified
             self.login = login
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case url
+            case verified
+            case login
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.url = try container.decode(String.self, forKey: .url)
+            self.verified = try container.decode(Bool.self, forKey: .verified)
+            self.login = (try? container.decodeIfPresent(String.self, forKey: .login)) ?? nil
         }
     }
 
@@ -2682,6 +3331,21 @@ public enum CeliadorAPI {
             self.verified = verified
             self.message = message
         }
+
+        enum CodingKeys: String, CodingKey {
+            case repos
+            case repoLinks
+            case verified
+            case message
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.repos = try container.decode([String].self, forKey: .repos)
+            self.repoLinks = try container.decode([CeliadorAPI.RepoLink].self, forKey: .repoLinks)
+            self.verified = try container.decode(Bool.self, forKey: .verified)
+            self.message = (try? container.decodeIfPresent(String.self, forKey: .message)) ?? nil
+        }
     }
 
     public struct RepoLinkRefusal: Codable, Sendable, Equatable {
@@ -2694,6 +3358,17 @@ public enum CeliadorAPI {
         ) {
             self.error = error
             self.needs = needs
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case error
+            case needs
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.error = try container.decode(String.self, forKey: .error)
+            self.needs = (try? container.decodeIfPresent(CeliadorAPI.RepoLinkRefusal.Needs.self, forKey: .needs)) ?? nil
         }
 
         /// Unknown values decode too (the API is additive): compare against the
@@ -2751,6 +3426,21 @@ public enum CeliadorAPI {
             self.details = details
             self.issue = issue
         }
+
+        enum CodingKeys: String, CodingKey {
+            case remoteUrl
+            case title
+            case details
+            case issue
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.remoteUrl = try container.decode(String.self, forKey: .remoteUrl)
+            self.title = (try? container.decodeIfPresent(String.self, forKey: .title)) ?? nil
+            self.details = (try? container.decodeIfPresent(String.self, forKey: .details)) ?? nil
+            self.issue = (try? container.decodeIfPresent(CeliadorAPI.TaskIssue.self, forKey: .issue)) ?? nil
+        }
     }
 
     public struct TaskStatusReport: Codable, Sendable, Equatable {
@@ -2779,6 +3469,27 @@ public enum CeliadorAPI {
             self.machine = machine
             self.pr = pr
             self.summary = summary
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case state
+            case sessionId
+            case prUrl
+            case error
+            case machine
+            case pr
+            case summary
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.state = try container.decode(CeliadorAPI.TaskStatusReport.State.self, forKey: .state)
+            self.sessionId = (try? container.decodeIfPresent(String.self, forKey: .sessionId)) ?? nil
+            self.prUrl = (try? container.decodeIfPresent(String.self, forKey: .prUrl)) ?? nil
+            self.error = (try? container.decodeIfPresent(String.self, forKey: .error)) ?? nil
+            self.machine = (try? container.decodeIfPresent(String.self, forKey: .machine)) ?? nil
+            self.pr = (try? container.decodeIfPresent(CeliadorAPI.TaskStatusReport.Pr.self, forKey: .pr)) ?? nil
+            self.summary = (try? container.decodeIfPresent(String.self, forKey: .summary)) ?? nil
         }
 
         /// Unknown values decode too (the API is additive): compare against the
@@ -2813,6 +3524,21 @@ public enum CeliadorAPI {
                 self.additions = additions
                 self.deletions = deletions
                 self.changedFiles = changedFiles
+            }
+
+            enum CodingKeys: String, CodingKey {
+                case number
+                case additions
+                case deletions
+                case changedFiles
+            }
+
+            public init(from decoder: any Decoder) throws {
+                let container = try decoder.container(keyedBy: CodingKeys.self)
+                self.number = (try? container.decodeIfPresent(Int.self, forKey: .number)) ?? nil
+                self.additions = (try? container.decodeIfPresent(Int.self, forKey: .additions)) ?? nil
+                self.deletions = (try? container.decodeIfPresent(Int.self, forKey: .deletions)) ?? nil
+                self.changedFiles = (try? container.decodeIfPresent(Int.self, forKey: .changedFiles)) ?? nil
             }
         }
     }
@@ -2870,14 +3596,14 @@ public enum CeliadorAPI {
         public init(from decoder: any Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             self.ok = try container.decode(Bool.self, forKey: .ok)
-            self.pong = try container.decodeIfPresent(Bool.self, forKey: .pong)
-            self.ignored = try container.decodeIfPresent(String.self, forKey: .ignored)
-            self.taskId = try container.decodeIfPresent(String.self, forKey: .taskId)
-            self.state = try container.decodeIfPresent(CeliadorAPI.TaskState.self, forKey: .state)
-            self.refreshed = try container.decodeIfPresent([String].self, forKey: .refreshed)
-            self.fixing = try container.decodeIfPresent([String].self, forKey: .fixing)
-            self.answered = try container.decodeIfPresent(CeliadorAPI.WebhookResult.Answered.self, forKey: .answered)
-            self.requestId = try container.decodeIfPresent(String.self, forKey: .requestId)
+            self.pong = (try? container.decodeIfPresent(Bool.self, forKey: .pong)) ?? nil
+            self.ignored = (try? container.decodeIfPresent(String.self, forKey: .ignored)) ?? nil
+            self.taskId = (try? container.decodeIfPresent(String.self, forKey: .taskId)) ?? nil
+            self.state = (try? container.decodeIfPresent(CeliadorAPI.TaskState.self, forKey: .state)) ?? nil
+            self.refreshed = (try? container.decodeIfPresent([String].self, forKey: .refreshed)) ?? nil
+            self.fixing = (try? container.decodeIfPresent([String].self, forKey: .fixing)) ?? nil
+            self.answered = (try? container.decodeIfPresent(CeliadorAPI.WebhookResult.Answered.self, forKey: .answered)) ?? nil
+            self.requestId = (try? container.decodeIfPresent(String.self, forKey: .requestId)) ?? nil
             let all = try decoder.container(keyedBy: CeliadorAPI.AnyCodingKey.self)
             var extra: [String: CeliadorAPI.JSONValue] = [:]
             for key in all.allKeys where CodingKeys(rawValue: key.stringValue) == nil {
@@ -2959,6 +3685,18 @@ public enum CeliadorAPI {
             case createdAt = "created_at"
             case updatedAt = "updated_at"
         }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.id = try container.decode(String.self, forKey: .id)
+            self.email = (try? container.decodeIfPresent(String.self, forKey: .email)) ?? nil
+            self.displayName = (try? container.decodeIfPresent(String.self, forKey: .displayName)) ?? nil
+            self.avatarUrl = (try? container.decodeIfPresent(String.self, forKey: .avatarUrl)) ?? nil
+            self.plan = try container.decode(String.self, forKey: .plan)
+            self.settings = try container.decode([String: CeliadorAPI.JSONValue].self, forKey: .settings)
+            self.createdAt = try container.decode(String.self, forKey: .createdAt)
+            self.updatedAt = try container.decode(String.self, forKey: .updatedAt)
+        }
     }
 
     public struct ProfileEnvelope: Codable, Sendable, Equatable {
@@ -2991,6 +3729,13 @@ public enum CeliadorAPI {
             case displayName = "display_name"
             case avatarUrl = "avatar_url"
             case settings
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.displayName = (try? container.decodeIfPresent(String.self, forKey: .displayName)) ?? nil
+            self.avatarUrl = (try? container.decodeIfPresent(String.self, forKey: .avatarUrl)) ?? nil
+            self.settings = (try? container.decodeIfPresent([String: CeliadorAPI.JSONValue].self, forKey: .settings)) ?? nil
         }
     }
 
@@ -3030,6 +3775,17 @@ public enum CeliadorAPI {
             case updatedAt = "updated_at"
             case lastMessageAt = "last_message_at"
         }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.id = try container.decode(String.self, forKey: .id)
+            self.title = (try? container.decodeIfPresent(String.self, forKey: .title)) ?? nil
+            self.origin = try container.decode(String.self, forKey: .origin)
+            self.status = try container.decode(String.self, forKey: .status)
+            self.createdAt = try container.decode(String.self, forKey: .createdAt)
+            self.updatedAt = try container.decode(String.self, forKey: .updatedAt)
+            self.lastMessageAt = (try? container.decodeIfPresent(String.self, forKey: .lastMessageAt)) ?? nil
+        }
     }
 
     public struct ChatMessage: Codable, Sendable, Equatable {
@@ -3059,6 +3815,15 @@ public enum CeliadorAPI {
             case content
             case seq
             case createdAt = "created_at"
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.id = try container.decode(String.self, forKey: .id)
+            self.role = try container.decode(String.self, forKey: .role)
+            self.content = try container.decode(CeliadorAPI.JSONValue.self, forKey: .content)
+            self.seq = (try? container.decodeIfPresent(Int.self, forKey: .seq)) ?? nil
+            self.createdAt = try container.decode(String.self, forKey: .createdAt)
         }
     }
 
@@ -3122,6 +3887,31 @@ public enum CeliadorAPI {
             self.period = period
             self.history = history
             self.tasks = tasks
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case userId
+            case email
+            case plan
+            case usage
+            case limits
+            case resetsAt
+            case period
+            case history
+            case tasks
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.userId = try container.decode(String.self, forKey: .userId)
+            self.email = (try? container.decodeIfPresent(String.self, forKey: .email)) ?? nil
+            self.plan = (try? container.decodeIfPresent(String.self, forKey: .plan)) ?? nil
+            self.usage = try container.decode(CeliadorAPI.DayUsage.self, forKey: .usage)
+            self.limits = try container.decode(CeliadorAPI.UserLimits.self, forKey: .limits)
+            self.resetsAt = try container.decode(String.self, forKey: .resetsAt)
+            self.period = (try? container.decodeIfPresent(CeliadorAPI.Me.Period.self, forKey: .period)) ?? nil
+            self.history = (try? container.decodeIfPresent([CeliadorAPI.Me.HistoryItem].self, forKey: .history)) ?? nil
+            self.tasks = try container.decode(CeliadorAPI.Me.Tasks.self, forKey: .tasks)
         }
 
         /// The caller's own usage this calendar month (UTC) so far, today included. The limits are daily; this is the running total to set them against. Absent from older daemons.
@@ -3193,6 +3983,17 @@ public enum CeliadorAPI {
             self.env = env
         }
 
+        enum CodingKeys: String, CodingKey {
+            case token
+            case env
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.token = try container.decode(String.self, forKey: .token)
+            self.env = (try? container.decodeIfPresent(CeliadorAPI.PushRegistration.Env.self, forKey: .env)) ?? nil
+        }
+
         /// Anything other than `production` is treated as `sandbox`.
         /// Unknown values decode too (the API is additive): compare against the
         /// constants below and keep a fallback for the rest.
@@ -3226,6 +4027,21 @@ public enum CeliadorAPI {
             self.connected = connected
             self.login = login
             self.connectedAt = connectedAt
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case app
+            case connected
+            case login
+            case connectedAt
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.app = try container.decode(Bool.self, forKey: .app)
+            self.connected = try container.decode(Bool.self, forKey: .connected)
+            self.login = (try? container.decodeIfPresent(String.self, forKey: .login)) ?? nil
+            self.connectedAt = (try? container.decodeIfPresent(String.self, forKey: .connectedAt)) ?? nil
         }
     }
 
@@ -3294,6 +4110,41 @@ public enum CeliadorAPI {
             self.archiveUrl = archiveUrl
             self.dmgUrl = dmgUrl
             self.assetUrls = assetUrls
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case platform
+            case quality
+            case version
+            case productVersion
+            case timestamp
+            case archive
+            case archiveSha256
+            case dmg
+            case dmgSha256
+            case assets
+            case notes
+            case archiveUrl
+            case dmgUrl
+            case assetUrls
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.platform = try container.decode(String.self, forKey: .platform)
+            self.quality = try container.decode(String.self, forKey: .quality)
+            self.version = try container.decode(String.self, forKey: .version)
+            self.productVersion = try container.decode(String.self, forKey: .productVersion)
+            self.timestamp = try container.decode(Int.self, forKey: .timestamp)
+            self.archive = try container.decode(String.self, forKey: .archive)
+            self.archiveSha256 = try container.decode(String.self, forKey: .archiveSha256)
+            self.dmg = (try? container.decodeIfPresent(String.self, forKey: .dmg)) ?? nil
+            self.dmgSha256 = (try? container.decodeIfPresent(String.self, forKey: .dmgSha256)) ?? nil
+            self.assets = (try? container.decodeIfPresent([String: CeliadorAPI.ReleaseAsset].self, forKey: .assets)) ?? nil
+            self.notes = (try? container.decodeIfPresent(String.self, forKey: .notes)) ?? nil
+            self.archiveUrl = try container.decode(String.self, forKey: .archiveUrl)
+            self.dmgUrl = (try? container.decodeIfPresent(String.self, forKey: .dmgUrl)) ?? nil
+            self.assetUrls = (try? container.decodeIfPresent([String: String].self, forKey: .assetUrls)) ?? nil
         }
     }
 
@@ -3422,6 +4273,19 @@ public enum CeliadorAPI {
             self.website = website
         }
 
+        enum CodingKeys: String, CodingKey {
+            case email
+            case lists
+            case website
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.email = try container.decode(String.self, forKey: .email)
+            self.lists = (try? container.decodeIfPresent(CeliadorAPI.WaitlistSignup.Lists.self, forKey: .lists)) ?? nil
+            self.website = (try? container.decodeIfPresent(String.self, forKey: .website)) ?? nil
+        }
+
         /// Unknown names are dropped; none left means `early-access`.
         public enum Lists: Codable, Sendable, Equatable {
             case waitlistName(CeliadorAPI.WaitlistName)
@@ -3466,6 +4330,25 @@ public enum CeliadorAPI {
             self.createdAt = createdAt
             self.confirmedAt = confirmedAt
             self.unsubscribeUrl = unsubscribeUrl
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case email
+            case lists
+            case pending
+            case createdAt
+            case confirmedAt
+            case unsubscribeUrl
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.email = try container.decode(String.self, forKey: .email)
+            self.lists = try container.decode([CeliadorAPI.WaitlistName].self, forKey: .lists)
+            self.pending = try container.decode([CeliadorAPI.WaitlistName].self, forKey: .pending)
+            self.createdAt = try container.decode(String.self, forKey: .createdAt)
+            self.confirmedAt = (try? container.decodeIfPresent(String.self, forKey: .confirmedAt)) ?? nil
+            self.unsubscribeUrl = (try? container.decodeIfPresent(String.self, forKey: .unsubscribeUrl)) ?? nil
         }
     }
 
@@ -3528,6 +4411,31 @@ public enum CeliadorAPI {
                     self.userId = userId
                     self.email = email
                     self.createdAt = createdAt
+                }
+
+                enum CodingKeys: String, CodingKey {
+                    case requests
+                    case inputTokens
+                    case outputTokens
+                    case cacheReadTokens
+                    case cacheWriteTokens
+                    case costUsd
+                    case userId
+                    case email
+                    case createdAt
+                }
+
+                public init(from decoder: any Decoder) throws {
+                    let container = try decoder.container(keyedBy: CodingKeys.self)
+                    self.requests = try container.decode(Int.self, forKey: .requests)
+                    self.inputTokens = try container.decode(Int.self, forKey: .inputTokens)
+                    self.outputTokens = try container.decode(Int.self, forKey: .outputTokens)
+                    self.cacheReadTokens = try container.decode(Int.self, forKey: .cacheReadTokens)
+                    self.cacheWriteTokens = try container.decode(Int.self, forKey: .cacheWriteTokens)
+                    self.costUsd = try container.decode(Double.self, forKey: .costUsd)
+                    self.userId = try container.decode(String.self, forKey: .userId)
+                    self.email = (try? container.decodeIfPresent(String.self, forKey: .email)) ?? nil
+                    self.createdAt = (try? container.decodeIfPresent(String.self, forKey: .createdAt)) ?? nil
                 }
             }
         }

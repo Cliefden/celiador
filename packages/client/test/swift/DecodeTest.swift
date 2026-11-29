@@ -112,6 +112,22 @@ struct DecodeTest {
         check(one.lists == .waitlistName(.windows), "oneOf string variant decodes")
         check(many.lists == .array([.linux, API.WaitlistName(rawValue: "solaris")]), "oneOf array variant decodes")
 
+        // 7. A malformed optional field becomes nil; a malformed required one still fails.
+        let lenient = try decode(API.Session.self, """
+            {"id": "s1", "userId": "u1", "title": "Fix it", "origin": "editor", "runner": "editor",
+             "state": "running", "runnerConnected": true, "lastSeq": 1,
+             "createdAt": "2026-11-25T09:00:00.000Z", "updatedAt": "2026-11-25T09:05:00.000Z",
+             "usage": "lots", "repo": {"url": 42}}
+            """)
+        check(lenient.id == "s1" && lenient.usage == nil && lenient.repo == nil, "malformed optional fields decode as nil")
+        check(try roundTrip(lenient), "tolerant struct round-trips")
+        let strict = try? decode(API.Session.self, """
+            {"id": 7, "userId": "u1", "title": "Fix it", "origin": "editor", "runner": "editor",
+             "state": "running", "runnerConnected": true, "lastSeq": 1,
+             "createdAt": "2026-11-25T09:00:00.000Z", "updatedAt": "2026-11-25T09:05:00.000Z"}
+            """)
+        check(strict == nil, "malformed required field still fails")
+
         if failures > 0 {
             print("\(failures) check(s) failed")
             exit(1)

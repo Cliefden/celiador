@@ -9,7 +9,8 @@
 //
 // Mapping (see README.md, "Swift"):
 //   object                  → struct (camelCase properties, CodingKeys for other JSON names);
-//                             optional when not required or nullable
+//                             optional when not required or nullable; an optional
+//                             property that's present but malformed decodes as nil
 //   object + additionalProperties: true + properties
 //                           → struct that also keeps unknown keys in `additionalProperties`
 //   object without properties → [String: T] (T = JSONValue when free-form)
@@ -255,24 +256,35 @@ function structDecl(name, qual, schema) {
     if (extras) body.push(`    self.additionalProperties = additionalProperties`);
     body.push(`}`);
   }
-  const needsKeys = extras || props.some((p) => p.key !== p.jsonName);
+  // Optional properties decode tolerantly: a value that's there but malformed
+  // becomes nil instead of failing the whole object (a newer daemon must never
+  // make the app drop a session or task over one field). Required ones stay strict.
+  const tolerant = props.some((p) => p.optional);
+  const needsKeys = extras || tolerant || props.some((p) => p.key !== p.jsonName);
   if (needsKeys && props.length > 0) {
     body.push("", `enum CodingKeys: String, CodingKey {`);
     for (const p of props) body.push(`    case ${p.id}${p.key !== p.jsonName ? ` = ${str(p.jsonName)}` : ""}`);
     body.push(`}`);
   }
-  if (extras) {
-    const keyed = props.length > 0;
-    body.push("", `public init(from decoder: any Decoder) throws {`);
-    if (keyed) body.push(`    let container = try decoder.container(keyedBy: CodingKeys.self)`);
+  const decodeProps = () => {
+    const out = [];
+    if (props.length > 0) out.push(`    let container = try decoder.container(keyedBy: CodingKeys.self)`);
     for (const p of props) {
       const bare = p.type.replace(/\?$/, "");
-      body.push(
+      out.push(
         p.optional
-          ? `    self.${p.id} = try container.decodeIfPresent(${bare}.self, forKey: .${p.id})`
+          ? `    self.${p.id} = (try? container.decodeIfPresent(${bare}.self, forKey: .${p.id})) ?? nil`
           : `    self.${p.id} = try container.decode(${bare}.self, forKey: .${p.id})`,
       );
     }
+    return out;
+  };
+  if (tolerant && !extras) {
+    body.push("", `public init(from decoder: any Decoder) throws {`, ...decodeProps(), `}`);
+  }
+  if (extras) {
+    const keyed = props.length > 0;
+    body.push("", `public init(from decoder: any Decoder) throws {`, ...decodeProps());
     body.push(
       `    let all = try decoder.container(keyedBy: ${NS}.AnyCodingKey.self)`,
       `    var extra: [String: ${NS}.JSONValue] = [:]`,
@@ -487,7 +499,8 @@ const output = [
   `// Types for components.schemas only, standard library only (no Foundation),`,
   `// so it compiles into the app, the widgets and the Live Activity alike.`,
   `// Unknown enum values and unknown \`kind\`s decode instead of failing: the`,
-  `// API is additive-only (packages/client/README.md).`,
+  `// API is additive-only (packages/client/README.md). A malformed optional`,
+  `// property decodes as nil rather than failing its object.`,
   ``,
   `/// The daemon's API types (packages/client/openapi.yaml, components.schemas).`,
   `public enum ${NS} {`,
