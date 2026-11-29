@@ -853,13 +853,7 @@ paths:
           description: Pushed.
           content:
             application/json:
-              schema:
-                type: object
-                required: [ok, branch]
-                properties:
-                  ok: { type: boolean, const: true }
-                  branch: { type: [string, "null"] }
-                  remote: { type: string }
+              schema: { $ref: "#/components/schemas/GitPushResult" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -895,12 +889,7 @@ paths:
           description: The pull request (or compare) URL.
           content:
             application/json:
-              schema:
-                type: object
-                required: [url, created]
-                properties:
-                  url: { type: string, format: uri }
-                  created: { type: boolean }
+              schema: { $ref: "#/components/schemas/GitPullRequest" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -927,15 +916,7 @@ paths:
           description: Merged.
           content:
             application/json:
-              schema:
-                type: object
-                required: [ok, merged]
-                properties:
-                  ok: { type: boolean, const: true }
-                  merged: { type: boolean, const: true }
-                  sha: { type: string }
-                  url: { type: string }
-                  taskId: { type: string }
+              schema: { $ref: "#/components/schemas/GitMergeResult" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -1240,14 +1221,7 @@ paths:
           description: Merged.
           content:
             application/json:
-              schema:
-                type: object
-                required: [ok, merged, url]
-                properties:
-                  ok: { type: boolean, const: true }
-                  merged: { type: boolean, const: true }
-                  sha: { type: string }
-                  url: { type: string }
+              schema: { $ref: "#/components/schemas/TaskMergeResult" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
@@ -2926,6 +2900,43 @@ components:
         files:
           type: array
           items: { $ref: "#/components/schemas/GitFileStatus" }
+    GitPushResult:
+      type: object
+      description: Where the run's branch went.
+      required: [ok, branch]
+      properties:
+        ok: { type: boolean, const: true }
+        branch: { type: [string, "null"] }
+        remote: { type: string }
+    GitPullRequest:
+      type: object
+      description: |
+        The run's pull request: opened now (`created`), already open, or, when
+        the editor has no GitHub sign-in, a compare link to finish it in a
+        browser (`created: false`).
+      required: [url, created]
+      properties:
+        url: { type: string, format: uri }
+        created: { type: boolean }
+    GitMergeResult:
+      type: object
+      description: A merged pull request; `taskId` is the agent task that moved to `merged`, when the run belonged to one.
+      required: [ok, merged]
+      properties:
+        ok: { type: boolean, const: true }
+        merged: { type: boolean, const: true }
+        sha: { type: string }
+        url: { type: string }
+        taskId: { type: string }
+    TaskMergeResult:
+      type: object
+      description: A merged task pull request.
+      required: [ok, merged, url]
+      properties:
+        ok: { type: boolean, const: true }
+        merged: { type: boolean, const: true }
+        sha: { type: string }
+        url: { type: string }
 
     # ---------------------------------------------------------- presence
     WorkspaceEntry:

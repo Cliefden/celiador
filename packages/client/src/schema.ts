@@ -2007,6 +2007,42 @@ export interface components {
             branch: string | null;
             files: components["schemas"]["GitFileStatus"][];
         };
+        /** @description Where the run's branch went. */
+        GitPushResult: {
+            /** @constant */
+            ok: true;
+            branch: string | null;
+            remote?: string;
+        };
+        /**
+         * @description The run's pull request: opened now (`created`), already open, or, when
+         *     the editor has no GitHub sign-in, a compare link to finish it in a
+         *     browser (`created: false`).
+         */
+        GitPullRequest: {
+            /** Format: uri */
+            url: string;
+            created: boolean;
+        };
+        /** @description A merged pull request; `taskId` is the agent task that moved to `merged`, when the run belonged to one. */
+        GitMergeResult: {
+            /** @constant */
+            ok: true;
+            /** @constant */
+            merged: true;
+            sha?: string;
+            url?: string;
+            taskId?: string;
+        };
+        /** @description A merged task pull request. */
+        TaskMergeResult: {
+            /** @constant */
+            ok: true;
+            /** @constant */
+            merged: true;
+            sha?: string;
+            url: string;
+        };
         WorkspaceEntry: {
             name: string;
             remoteUrl: string;
@@ -3401,12 +3437,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        /** @constant */
-                        ok: true;
-                        branch: string | null;
-                        remote?: string;
-                    };
+                    "application/json": components["schemas"]["GitPushResult"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -3443,11 +3474,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        /** Format: uri */
-                        url: string;
-                        created: boolean;
-                    };
+                    "application/json": components["schemas"]["GitPullRequest"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -3480,15 +3507,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        /** @constant */
-                        ok: true;
-                        /** @constant */
-                        merged: true;
-                        sha?: string;
-                        url?: string;
-                        taskId?: string;
-                    };
+                    "application/json": components["schemas"]["GitMergeResult"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -3859,14 +3878,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        /** @constant */
-                        ok: true;
-                        /** @constant */
-                        merged: true;
-                        sha?: string;
-                        url: string;
-                    };
+                    "application/json": components["schemas"]["TaskMergeResult"];
                 };
             };
             400: components["responses"]["BadRequest"];

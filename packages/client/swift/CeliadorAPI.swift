@@ -2714,6 +2714,127 @@ public enum CeliadorAPI {
         }
     }
 
+    /// Where the run's branch went.
+    public struct GitPushResult: Codable, Sendable, Equatable {
+        public var ok: Bool
+        public var branch: String?
+        public var remote: String?
+
+        public init(
+            ok: Bool = true,
+            branch: String? = nil,
+            remote: String? = nil
+        ) {
+            self.ok = ok
+            self.branch = branch
+            self.remote = remote
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case ok
+            case branch
+            case remote
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.ok = try container.decode(Bool.self, forKey: .ok)
+            self.branch = (try? container.decodeIfPresent(String.self, forKey: .branch)) ?? nil
+            self.remote = (try? container.decodeIfPresent(String.self, forKey: .remote)) ?? nil
+        }
+    }
+
+    /// The run's pull request: opened now (`created`), already open, or, when
+    /// the editor has no GitHub sign-in, a compare link to finish it in a
+    /// browser (`created: false`).
+    public struct GitPullRequest: Codable, Sendable, Equatable {
+        public var url: String
+        public var created: Bool
+
+        public init(
+            url: String,
+            created: Bool
+        ) {
+            self.url = url
+            self.created = created
+        }
+    }
+
+    /// A merged pull request; `taskId` is the agent task that moved to `merged`, when the run belonged to one.
+    public struct GitMergeResult: Codable, Sendable, Equatable {
+        public var ok: Bool
+        public var merged: Bool
+        public var sha: String?
+        public var url: String?
+        public var taskId: String?
+
+        public init(
+            ok: Bool = true,
+            merged: Bool = true,
+            sha: String? = nil,
+            url: String? = nil,
+            taskId: String? = nil
+        ) {
+            self.ok = ok
+            self.merged = merged
+            self.sha = sha
+            self.url = url
+            self.taskId = taskId
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case ok
+            case merged
+            case sha
+            case url
+            case taskId
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.ok = try container.decode(Bool.self, forKey: .ok)
+            self.merged = try container.decode(Bool.self, forKey: .merged)
+            self.sha = (try? container.decodeIfPresent(String.self, forKey: .sha)) ?? nil
+            self.url = (try? container.decodeIfPresent(String.self, forKey: .url)) ?? nil
+            self.taskId = (try? container.decodeIfPresent(String.self, forKey: .taskId)) ?? nil
+        }
+    }
+
+    /// A merged task pull request.
+    public struct TaskMergeResult: Codable, Sendable, Equatable {
+        public var ok: Bool
+        public var merged: Bool
+        public var sha: String?
+        public var url: String
+
+        public init(
+            ok: Bool = true,
+            merged: Bool = true,
+            sha: String? = nil,
+            url: String
+        ) {
+            self.ok = ok
+            self.merged = merged
+            self.sha = sha
+            self.url = url
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case ok
+            case merged
+            case sha
+            case url
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.ok = try container.decode(Bool.self, forKey: .ok)
+            self.merged = try container.decode(Bool.self, forKey: .merged)
+            self.sha = (try? container.decodeIfPresent(String.self, forKey: .sha)) ?? nil
+            self.url = try container.decode(String.self, forKey: .url)
+        }
+    }
+
     public struct WorkspaceEntry: Codable, Sendable, Equatable {
         public var name: String
         public var remoteUrl: String
