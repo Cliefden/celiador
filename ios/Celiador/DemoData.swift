@@ -60,17 +60,17 @@ enum DemoData {
     /// A small workspace tree for the Explorer, keyed by directory path ("" = root).
     static let fileTree: [String: [FileEntry]] = [
         "": [
-            FileEntry(name: "src", type: "dir", size: nil),
-            FileEntry(name: "README.md", type: "file", size: 1_240),
-            FileEntry(name: "package.json", type: "file", size: 512),
+            FileEntry(name: "src", type: .dir, size: nil),
+            FileEntry(name: "README.md", type: .file, size: 1_240),
+            FileEntry(name: "package.json", type: .file, size: 512),
         ],
         "src": [
-            FileEntry(name: "auth", type: "dir", size: nil),
-            FileEntry(name: "index.ts", type: "file", size: 860),
+            FileEntry(name: "auth", type: .dir, size: nil),
+            FileEntry(name: "index.ts", type: .file, size: 860),
         ],
         "src/auth": [
-            FileEntry(name: "middleware.ts", type: "file", size: 734),
-            FileEntry(name: "session.ts", type: "file", size: 420),
+            FileEntry(name: "middleware.ts", type: .file, size: 734),
+            FileEntry(name: "session.ts", type: .file, size: 420),
         ],
     ]
 

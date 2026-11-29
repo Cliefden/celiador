@@ -37,7 +37,12 @@ targets:
   Celiador:
     type: application
     platform: iOS
-    sources: [Shared, Celiador]
+    sources:
+      - Shared
+      - Celiador
+      # Generated API types (packages/client, `npm run generate`); Shared/Models.swift
+      # aliases the hand-written models onto them one by one (#68).
+      - path: ../packages/client/swift/CeliadorAPI.swift
     dependencies:
       - target: CeliadorWidgets
       - package: TelemetryDeck
@@ -160,6 +165,7 @@ targets:
       - Watch
       - path: Shared/Api.swift
       - path: Shared/Models.swift
+      - path: ../packages/client/swift/CeliadorAPI.swift
       - path: Shared/Events.swift
       - path: Shared/Theme.swift
       - path: Shared/WatchSync.swift
