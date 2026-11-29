@@ -74,6 +74,64 @@ struct GeneratedModelTests {
         #expect(e.text == "hmm")
     }
 
+    @Test func configDecodesWithAndWithoutSignInMethods() throws {
+        let full = try decode(DaemonConfig.self, #"{"authMode":"supabase","supabaseUrl":"https://db.example","supabaseAnonKey":"k","signIn":{"password":true,"magicLink":false,"github":true}}"#)
+        #expect(full.authMode == .supabase)
+        #expect(full.signIn == DaemonConfig.SignInMethods(password: true, magicLink: false, github: true))
+        // An older daemon: no signIn → nil, and the login screen shows every method.
+        let old = try decode(DaemonConfig.self, #"{"authMode":"token"}"#)
+        #expect(old.signIn == nil && old.supabaseUrl == nil)
+    }
+
+    @Test func profileDecodesTheDatabaseRow() throws {
+        let p = try decode(Profile.self, #"{"id":"u1","email":"a@b.c","display_name":"Ada","avatar_url":null,"plan":"pro","settings":{"theme":"dark"},"created_at":"2026-01-01T00:00:00.000Z","updated_at":"2026-11-29T10:00:00.000Z"}"#)
+        #expect(p.id == "u1" && p.displayName == "Ada" && p.avatarUrl == nil)
+        #expect(p.settings["theme"] == .string("dark"))
+        let envelope = try decode(CeliadorAPI.ProfileEnvelope.self, #"{"profile":{"id":"u1","email":null,"display_name":null,"avatar_url":null,"plan":"free","settings":{},"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:00:00Z"}}"#)
+        #expect(envelope.profile.plan == "free")
+    }
+
+    @Test func meDecodesTheAccountSummary() throws {
+        let usage = #"{"requests":12,"inputTokens":40000,"outputTokens":2000,"cacheReadTokens":30000,"cacheWriteTokens":500,"costUsd":0.42}"#
+        let json = """
+        {"userId":"u1","email":null,"plan":"pro","usage":\(usage),
+         "limits":{"rpm":30,"concurrency":2,"dailyRequests":500,"dailyUsd":10,"dailyInput":0,"dailyOutput":0},
+         "resetsAt":"2026-11-30T00:00:00.000Z",
+         "period":{"from":"2026-11-01","to":"2026-11-29","usage":\(usage)},
+         "history":[{"day":"2026-11-29","usage":\(usage)},{"day":"2026-11-28","usage":\(usage)}],
+         "tasks":{"running":1,"prOpen":2,"mergedLast7Days":5,"costUsdLast7Days":4.12,"concurrency":3}}
+        """
+        let me = try decode(Me.self, json)
+        #expect(me.usage.costUsd == 0.42 && me.limits.dailyUsd == 10)
+        #expect(me.period?.from == "2026-11-01")
+        #expect(me.history?.map(\.id) == ["2026-11-29", "2026-11-28"])
+        #expect(me.tasks.mergedLast7Days == 5 && me.tasks.costUsdLast7Days == 4.12)
+    }
+
+    /// The month and the 14 days came later: a daemon without them still decodes.
+    @Test func meWithoutPeriodAndHistoryDecodes() throws {
+        let usage = #"{"requests":0,"inputTokens":0,"outputTokens":0,"cacheReadTokens":0,"cacheWriteTokens":0,"costUsd":0}"#
+        let me = try decode(Me.self, #"{"userId":"u1","email":null,"plan":null,"usage":\#(usage),"limits":{"rpm":0,"concurrency":0,"dailyRequests":0,"dailyUsd":0,"dailyInput":0,"dailyOutput":0},"resetsAt":"2026-11-30T00:00:00Z","tasks":{"running":0,"prOpen":0,"mergedLast7Days":0,"costUsdLast7Days":0,"concurrency":1}}"#)
+        #expect(me.period == nil && me.history == nil && me.plan == nil)
+    }
+
+    @Test func chatDetailDecodesAndReadsMessageText() throws {
+        let detail = try decode(ChatDetail.self, """
+        {"chat":{"id":"c1","title":null,"origin":"editor","status":"done","created_at":"2026-11-29T09:00:00Z","updated_at":"2026-11-29T10:00:00Z","last_message_at":null},
+         "messages":[{"id":"m1","role":"user","content":{"text":"Fix it"},"seq":1,"created_at":"2026-11-29T09:00:00Z"},
+                     {"id":"m2","role":"assistant","content":{"blocks":[]},"seq":null,"created_at":"2026-11-29T09:01:00Z"}]}
+        """)
+        #expect(detail.chat.id == "c1" && detail.chat.title == nil)
+        #expect(detail.messages.map(\.text) == ["Fix it", ""])
+        #expect(detail.messages[1].seq == nil)
+    }
+
+    @Test func cloudRepoIsIdentifiedByURL() throws {
+        let repos = try decode([CloudRepo].self, #"[{"url":"https://github.com/o/r.git","owner":"o","name":"r","app":true,"verified":false,"defaultBranch":"main","private":true}]"#)
+        #expect(repos[0].id == "https://github.com/o/r.git" && repos[0].label == "o/r")
+        #expect(repos[0].app && !repos[0].verified && repos[0].private == true)
+    }
+
     @Test func editorWorkspaceIsIdentifiedByRemote() throws {
         let ws = try decode(EditorWorkspace.self, #"{"name":"celiador","remoteUrl":"https://github.com/Cliefden/celiador.git"}"#)
         #expect(ws.id == "https://github.com/Cliefden/celiador.git")

@@ -37,16 +37,13 @@ extension CeliadorAPI.Session: Identifiable {
 typealias SessionRepo = CeliadorAPI.SessionRepo
 
 /// One of your repos the cloud can run on (GET /api/sessions/cloud/repos).
-struct CloudRepo: Codable, Identifiable, Hashable {
-    let url: String
-    let owner: String
-    let name: String
-    /// The Celiador GitHub App is installed (private fetch, push, PR, merge).
-    let app: Bool
-    var defaultBranch: String? = nil
-    var `private`: Bool? = nil
-    var id: String { url }
+/// `app`: the Celiador GitHub App can act on it (private fetch, push, PR, merge).
+typealias CloudRepo = CeliadorAPI.CloudRepo
+
+extension CeliadorAPI.CloudRepo: Identifiable, Hashable {
+    public var id: String { url }
     var label: String { "\(owner)/\(name)" }
+    public func hash(into hasher: inout Hasher) { hasher.combine(url) }
 }
 
 typealias SessionSummary = Session
@@ -299,136 +296,63 @@ extension CeliadorAPI.JSONValue {
     }
 }
 
-struct DaemonConfig: Codable {
-    let authMode: String
-    let supabaseUrl: String?
-    let supabaseAnonKey: String?
-    /// Which sign-in methods this daemon's environment offers. Absent on an
-    /// older daemon or when it couldn't ask GoTrue — then show every method.
-    let signIn: SignInMethods?
+/// GET /api/config: auth mode, Supabase coordinates, and (`signIn`) which
+/// sign-in methods this daemon's environment offers. `signIn` is absent on an
+/// older daemon or when it couldn't ask GoTrue — then show every method.
+typealias DaemonConfig = CeliadorAPI.Config
 
-    struct SignInMethods: Codable {
-        let password: Bool?
-        let magicLink: Bool?
-        let github: Bool?
-    }
+extension CeliadorAPI.Config {
+    typealias SignInMethods = CeliadorAPI.SignInMethods
 }
 
 // MARK: - App data (served by the daemon: /api/profile, /api/chats)
 
 /// The signed-in user's profile row (public.profiles).
-struct Profile: Codable, Identifiable {
-    let id: String
-    let email: String?
-    let displayName: String?
-    let plan: String
+typealias Profile = CeliadorAPI.Profile
 
-    enum CodingKeys: String, CodingKey {
-        case id, email, plan
-        case displayName = "display_name"
-    }
-}
+extension CeliadorAPI.Profile: Identifiable {}
 
-/// GET /api/me — the signed-in account summary: identity, plan, and today's agent
-/// usage against the daemon-enforced daily quota. Mirrors the editor's account
-/// panel so both clients show the user the SAME honest numbers the daemon meters.
-/// Keys are already camelCase on the wire, so default decoding maps them 1:1.
-struct Me: Codable {
-    let userId: String
-    let email: String?
-    /// Billing plan, or nil in token/none (self-host/dev) mode or before a profile row exists.
-    let plan: String?
-    let usage: AgentUsage
-    let limits: AgentLimits
-    /// ISO timestamp when the daily counters reset (next UTC midnight).
-    let resetsAt: String
-    /// Agent task counts (absent on an older daemon).
-    let tasks: AgentTaskSummary?
-    /// This calendar month (UTC) so far, today included (absent on an older daemon).
-    var period: UsagePeriod? = nil
-    /// The last 14 UTC days, newest first, zeros on idle days (absent on an older daemon).
-    var history: [UsageDay]? = nil
-}
+/// GET /api/me — the signed-in account summary: identity, plan (nil in
+/// token/none mode or before a profile row exists), today's agent usage against
+/// the daemon-enforced daily limits, task counts, and — absent on an older
+/// daemon — this month so far (`period`) and the last 14 UTC days, newest first
+/// (`history`). Mirrors the editor's account panel so both clients show the
+/// same numbers the daemon meters.
+typealias Me = CeliadorAPI.Me
 
-/// The account's own usage summed over a span of UTC days (`from`/`to` inclusive, YYYY-MM-DD).
-struct UsagePeriod: Codable {
-    let from: String
-    let to: String
-    let usage: AgentUsage
-}
+/// One UTC day (or a span of them) of the account's own agent usage, priced at
+/// the daemon's rate card.
+typealias AgentUsage = CeliadorAPI.DayUsage
+
+/// Active per-user daily limits. A `0` means that limit is disabled (unlimited);
+/// `dailyUsd` is the budget, the limit that usually bites.
+typealias AgentLimits = CeliadorAPI.UserLimits
+
+/// The account's usage summed over `from`…`to` (UTC days, inclusive).
+typealias UsagePeriod = CeliadorAPI.Me.Period
 
 /// One UTC day (YYYY-MM-DD) of the account's own usage.
-struct UsageDay: Codable, Identifiable {
-    let day: String
-    let usage: AgentUsage
-    var id: String { day }
+typealias UsageDay = CeliadorAPI.Me.HistoryItem
+
+extension CeliadorAPI.Me.HistoryItem: Identifiable {
+    public var id: String { day }
 }
 
 /// The account's agent tasks: what runs now, what waits for review, and the
-/// pull requests merged in the last seven days — the number Celiador steers by.
-struct AgentTaskSummary: Codable {
-    let running: Int
-    let prOpen: Int
-    let mergedLast7Days: Int
-    /// Tasks allowed to run at once (published like the other limits).
-    let concurrency: Int
-    /// Agent spend over the merged + pr-open tasks finished in the last seven
-    /// days, in USD at the daemon's rate card (absent on an older daemon).
-    var costUsdLast7Days: Double? = nil
-}
-
-/// Today's agent usage (UTC day), as metered by the daemon's quota tracker.
-struct AgentUsage: Codable {
-    let requests: Int
-    let inputTokens: Int
-    let outputTokens: Int
-    /// What those tokens cost, USD, at the daemon's rate card (absent on an older daemon).
-    var costUsd: Double? = nil
-}
-
-/// Active per-user daily limits. A `0` means that limit is disabled (unlimited).
-struct AgentLimits: Codable {
-    let rpm: Int
-    let concurrency: Int
-    let dailyRequests: Int
-    let dailyInput: Int
-    let dailyOutput: Int
-    /// The daily agent budget in USD — the limit that usually bites (absent on an older daemon).
-    var dailyUsd: Double? = nil
-}
+/// pull requests merged in the last seven days — the number Celiador steers by —
+/// with what those finished runs cost.
+typealias AgentTaskSummary = CeliadorAPI.Me.Tasks
 
 /// A durable past conversation (public.chats). A chat is a persisted session.
-struct ChatSummary: Codable, Identifiable {
-    let id: String
-    let title: String?
-    let origin: String
-    let status: String
-    let updatedAt: String
-    let lastMessageAt: String?
+typealias ChatSummary = CeliadorAPI.Chat
 
-    enum CodingKeys: String, CodingKey {
-        case id, title, origin, status
-        case updatedAt = "updated_at"
-        case lastMessageAt = "last_message_at"
-    }
-}
+extension CeliadorAPI.Chat: Identifiable {}
 
 /// One durable message within a chat (public.messages). `content` is jsonb `{text}`.
-struct ChatMessage: Codable, Identifiable {
-    let id: String
-    let role: String
-    let content: Content
-    let seq: Int?
-    let createdAt: String
+typealias ChatMessage = CeliadorAPI.ChatMessage
 
-    struct Content: Codable { let text: String? }
-
-    enum CodingKeys: String, CodingKey {
-        case id, role, content, seq
-        case createdAt = "created_at"
-    }
-
-    var text: String { content.text ?? "" }
+extension CeliadorAPI.ChatMessage: Identifiable {
+    var text: String { content.objectValue?["text"]?.stringValue ?? "" }
 }
 
 /// Response of GET /api/chats/:id.

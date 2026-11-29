@@ -11,7 +11,12 @@ enum DemoData {
         ISO8601DateFormatter().string(from: Date().addingTimeInterval(-ago))
     }
 
-    static let profile = Profile(id: "u1", email: "demo@celiador.ai", displayName: "Stefan", plan: "pro")
+    static let profile = Profile(id: "u1", email: "demo@celiador.ai", displayName: "Stefan", plan: "pro",
+                                 settings: [:], createdAt: iso(90 * 86_400), updatedAt: iso(86_400))
+
+    static func usage(requests: Int, input: Int, output: Int, usd: Double) -> AgentUsage {
+        AgentUsage(requests: requests, inputTokens: input, outputTokens: output, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: usd)
+    }
 
     /// The account summary: today's usage against the default limits, the month so
     /// far and 14 days of spend (one day over the $10 budget, two idle days).
@@ -19,20 +24,20 @@ enum DemoData {
         let spend: [Double] = [3.42, 6.10, 0, 2.75, 11.20, 4.05, 1.30, 0, 7.85, 5.50, 2.20, 8.90, 3.15, 4.60]
         let day = { (ago: Int) in String(ISO8601DateFormatter().string(from: Date().addingTimeInterval(Double(-ago) * 86_400)).prefix(10)) }
         let history = spend.enumerated().map { i, usd in
-            UsageDay(day: day(i), usage: AgentUsage(requests: Int(usd * 14), inputTokens: Int(usd * 600_000), outputTokens: Int(usd * 40_000), costUsd: usd))
+            UsageDay(day: day(i), usage: usage(requests: Int(usd * 14), input: Int(usd * 600_000), output: Int(usd * 40_000), usd: usd))
         }
         let today = day(0)
         return Me(
             userId: "u1", email: profile.email, plan: profile.plan,
             usage: history[0].usage,
-            limits: AgentLimits(rpm: 30, concurrency: 2, dailyRequests: 500, dailyInput: 0, dailyOutput: 0, dailyUsd: 10),
+            limits: AgentLimits(rpm: 30, concurrency: 2, dailyRequests: 500, dailyUsd: 10, dailyInput: 0, dailyOutput: 0),
             resetsAt: ISO8601DateFormatter().string(from: Date().addingTimeInterval(7 * 3600)),
-            tasks: AgentTaskSummary(running: 1, prOpen: 2, mergedLast7Days: 5, concurrency: 3, costUsdLast7Days: 4.12),
             period: UsagePeriod(
                 from: String(today.prefix(8)) + "01", to: today,
-                usage: AgentUsage(requests: 912, inputTokens: 39_400_000, outputTokens: 2_610_000, costUsd: 65.82)
+                usage: usage(requests: 912, input: 39_400_000, output: 2_610_000, usd: 65.82)
             ),
-            history: history
+            history: history,
+            tasks: AgentTaskSummary(running: 1, prOpen: 2, mergedLast7Days: 5, costUsdLast7Days: 4.12, concurrency: 3)
         )
     }
 
@@ -225,10 +230,10 @@ enum DemoData {
     ]
 
     static let chats: [ChatSummary] = [
-        ChatSummary(id: "c1", title: "Refactor auth middleware", origin: "editor", status: "done", updatedAt: iso(7200), lastMessageAt: iso(7200)),
-        ChatSummary(id: "c2", title: "Fix flaky checkout test", origin: "editor", status: "error", updatedAt: iso(90000), lastMessageAt: iso(90000)),
-        ChatSummary(id: "c3", title: "Add dark-mode toggle to settings", origin: "phone", status: "done", updatedAt: iso(200000), lastMessageAt: iso(200000)),
-        ChatSummary(id: "c4", title: "Write onboarding docs", origin: "editor", status: "done", updatedAt: iso(540000), lastMessageAt: iso(540000)),
+        ChatSummary(id: "c1", title: "Refactor auth middleware", origin: "editor", status: "done", createdAt: iso(7200), updatedAt: iso(7200), lastMessageAt: iso(7200)),
+        ChatSummary(id: "c2", title: "Fix flaky checkout test", origin: "editor", status: "error", createdAt: iso(90000), updatedAt: iso(90000), lastMessageAt: iso(90000)),
+        ChatSummary(id: "c3", title: "Add dark-mode toggle to settings", origin: "phone", status: "done", createdAt: iso(200000), updatedAt: iso(200000), lastMessageAt: iso(200000)),
+        ChatSummary(id: "c4", title: "Write onboarding docs", origin: "editor", status: "done", createdAt: iso(540000), updatedAt: iso(540000), lastMessageAt: iso(540000)),
     ]
 }
 #endif

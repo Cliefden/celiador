@@ -183,7 +183,12 @@ a decode test in `ios/CeliadorTests/`. Switched so far: `GitFileStatus`,
 `GitStatus`, `FileEntry` (`FsEntry`), `FileContent`, `EditorWorkspace`
 (`WorkspaceEntry`), `Session`, `SessionState`, `SessionRepo`, `RunUsage`
 (`Usage`), `AgentTask` (`Task`, with `AgentTask.Repo` etc. aliased in an
-extension) and `TaskList`. Enums there are RawRepresentable structs, so a
+extension), `TaskList`, `CloudRepo`, `DaemonConfig` (`Config`), `Profile`,
+`Me` with `AgentUsage` (`DayUsage`), `AgentLimits` (`UserLimits`),
+`UsagePeriod`/`UsageDay`/`AgentTaskSummary` (`Me.Period`/`Me.HistoryItem`/
+`Me.Tasks`), and the chats (`ChatSummary` = `Chat`, `ChatMessage`; the
+response envelope `ChatDetail` stays a two-field struct of them, as the spec
+describes it inline). Enums there are RawRepresentable structs, so a
 `switch` needs a `default`, and unknown values read as their raw value.
 Required fields are strict: the daemon brings older persisted data up to the
 contract when it loads it (`normalizeUsage` in `daemon/src/sessions/store.ts`).
@@ -191,5 +196,7 @@ contract when it loads it (`normalizeUsage` in `daemon/src/sessions/store.ts`).
 the screens read (`text`, `name`, `input`, …). A frame the contract can't
 decode, whether a newer kind or an off-contract one, is kept as `.unknown`
 with its raw JSON, and the accessors read that, so the log never loses a
-frame. `JSONValue` is the generated one. Still hand-written: chats, profile,
-`Me` and usage periods.
+frame. `JSONValue` is the generated one. Still hand-written: the git and task
+action results (`GitPushResult`, `GitPullRequest`, `GitMergeResult`,
+`TaskMergeResult`), whose shapes the spec gives inline rather than as named
+schemas.
