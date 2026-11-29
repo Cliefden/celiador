@@ -89,70 +89,141 @@ extension CeliadorAPI.WorkspaceEntry: Identifiable, Hashable {
     }
 }
 
-/// One entry in a session's event log. The daemon sends a discriminated union
-/// keyed by `kind`; we decode leniently so an unknown kind never drops the frame.
-struct SessionEvent: Codable, Identifiable, Equatable {
+/// One entry in a session's event log: the generated `CeliadorAPI.SessionEvent`
+/// (one case per `kind`, as the contract describes it), read through the flat
+/// accessors the screens use. The daemon validates every event before storing
+/// it, so known kinds decode strictly. A frame this build can't decode (a newer
+/// kind, or one that doesn't match the contract) is kept as `.unknown` with its
+/// raw JSON, and the accessors read that, so the log never loses a frame.
+struct SessionEvent: Decodable, Identifiable, Equatable {
+    let payload: CeliadorAPI.SessionEvent
     let seq: Int
     let at: String?
-    let kind: String
-    // Payloads (all optional; which are set depends on `kind`).
-    let text: String?
-    let role: String?
-    let callId: String?
-    let name: String?
-    let input: [String: String]?
-    let ok: Bool?
-    let approvalKind: String?
-    let title: String?
-    let path: String?
-    let preview: String?
-    let requestId: String?
-    let prompt: String?
-    let choices: [String]?
-    let patch: String?
-    let state: SessionState?
-    let message: String?
-    let from: Int?
 
     var id: Int { seq }
-
-    enum CodingKeys: String, CodingKey {
-        case seq, at, kind, text, role, callId, name, input, ok, approvalKind, title
-        case path, preview, requestId, prompt, choices, patch, state, message, from
-    }
+    /// The event's kind ("tool", "message", …; "unknown" when the frame had none).
+    var kind: String { payload.kind }
 
     init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        seq = (try? c.decode(Int.self, forKey: .seq)) ?? 0
-        kind = (try? c.decode(String.self, forKey: .kind)) ?? "unknown"
-        at = try? c.decodeIfPresent(String.self, forKey: .at)
-        text = try? c.decodeIfPresent(String.self, forKey: .text)
-        role = try? c.decodeIfPresent(String.self, forKey: .role)
-        callId = try? c.decodeIfPresent(String.self, forKey: .callId)
-        name = try? c.decodeIfPresent(String.self, forKey: .name)
-        input = Self.decodeInput(c)
-        ok = try? c.decodeIfPresent(Bool.self, forKey: .ok)
-        approvalKind = try? c.decodeIfPresent(String.self, forKey: .approvalKind)
-        title = try? c.decodeIfPresent(String.self, forKey: .title)
-        path = try? c.decodeIfPresent(String.self, forKey: .path)
-        preview = try? c.decodeIfPresent(String.self, forKey: .preview)
-        requestId = try? c.decodeIfPresent(String.self, forKey: .requestId)
-        prompt = try? c.decodeIfPresent(String.self, forKey: .prompt)
-        choices = (try? c.decodeIfPresent([String].self, forKey: .choices)) ?? nil
-        patch = try? c.decodeIfPresent(String.self, forKey: .patch)
-        state = try? c.decodeIfPresent(SessionState.self, forKey: .state)
-        message = try? c.decodeIfPresent(String.self, forKey: .message)
-        from = try? c.decodeIfPresent(Int.self, forKey: .from)
+        if let typed = try? CeliadorAPI.SessionEvent(from: decoder), let stamp = typed.stamp {
+            payload = typed
+            seq = stamp.seq
+            at = stamp.at
+            return
+        }
+        let raw = try CeliadorAPI.JSONValue(from: decoder)
+        let fields = raw.objectValue ?? [:]
+        payload = .unknown(kind: fields["kind"]?.stringValue ?? "unknown", payload: raw)
+        seq = fields["seq"]?.intValue ?? 0
+        at = fields["at"]?.stringValue
+    }
+
+    // MARK: Payload fields (nil when this kind doesn't carry them)
+
+    var text: String? {
+        switch payload {
+        case .activity(let e): return e.text
+        case .delta(let e): return e.text
+        case .message(let e): return e.text
+        default: return raw("text")?.stringValue
+        }
+    }
+
+    /// "user" / "assistant" on a message.
+    var role: String? {
+        if case .message(let e) = payload { return e.role.rawValue }
+        return raw("role")?.stringValue
+    }
+
+    var callId: String? {
+        switch payload {
+        case .tool(let e): return e.callId
+        case .toolResult(let e): return e.callId
+        default: return raw("callId")?.stringValue
+        }
+    }
+
+    var name: String? {
+        if case .tool(let e) = payload { return e.name }
+        return raw("name")?.stringValue
     }
 
     /// Tool input as display strings. Tools send any JSON (`{"limit": 50,
-    /// "replace_all": true, "edits": [...]}`); a strict `[String: String]`
-    /// decode dropped the whole input — path and command included — as soon as
-    /// one value wasn't a string. Scalars become their text, arrays/objects
-    /// compact JSON, nulls are left out.
-    private static func decodeInput(_ c: KeyedDecodingContainer<CodingKeys>) -> [String: String]? {
-        guard let raw = try? c.decodeIfPresent([String: JSONValue].self, forKey: .input) else { return nil }
-        return raw.compactMapValues(\.displayString)
+    /// "replace_all": true, "edits": [...]}`): scalars become their text,
+    /// arrays/objects compact JSON, nulls are left out.
+    var input: [String: String]? {
+        let value: CeliadorAPI.JSONValue?
+        if case .tool(let e) = payload { value = e.input } else { value = raw("input") }
+        return value?.objectValue?.compactMapValues(\.displayString)
+    }
+
+    var ok: Bool? {
+        if case .toolResult(let e) = payload { return e.ok }
+        if case .bool(let b)? = raw("ok") { return b }
+        return nil
+    }
+
+    var approvalKind: String? {
+        if case .approval(let e) = payload { return e.approvalKind }
+        return raw("approvalKind")?.stringValue
+    }
+
+    var title: String? {
+        if case .approval(let e) = payload { return e.title }
+        return raw("title")?.stringValue
+    }
+
+    var path: String? {
+        switch payload {
+        case .approval(let e): return e.path
+        case .diff(let e): return e.path
+        default: return raw("path")?.stringValue
+        }
+    }
+
+    var preview: String? {
+        if case .approval(let e) = payload { return e.preview }
+        return raw("preview")?.stringValue
+    }
+
+    var requestId: String? {
+        switch payload {
+        case .approval(let e): return e.requestId
+        case .question(let e): return e.requestId
+        default: return raw("requestId")?.stringValue
+        }
+    }
+
+    var prompt: String? {
+        if case .question(let e) = payload { return e.prompt }
+        return raw("prompt")?.stringValue
+    }
+
+    var choices: [String]? {
+        if case .question(let e) = payload { return e.choices }
+        if case .array(let items)? = raw("choices") { return items.compactMap(\.stringValue) }
+        return nil
+    }
+
+    var patch: String? {
+        if case .diff(let e) = payload { return e.patch }
+        return raw("patch")?.stringValue
+    }
+
+    var state: SessionState? {
+        if case .state(let e) = payload { return e.state }
+        return raw("state")?.stringValue.map(SessionState.init(rawValue:))
+    }
+
+    var message: String? {
+        if case .error(let e) = payload { return e.message }
+        return raw("message")?.stringValue
+    }
+
+    /// On `truncated`: the oldest seq still in the log.
+    var from: Int? {
+        if case .truncated(let e) = payload { return e.from }
+        return raw("from")?.intValue
     }
 
     /// A short human label for tool calls (e.g. `write_file(src/app.ts)`).
@@ -160,32 +231,53 @@ struct SessionEvent: Codable, Identifiable, Equatable {
         let arg = input?["path"] ?? input?["dir"] ?? ""
         return arg.isEmpty ? (name ?? "tool") : "\(name ?? "tool")(\(arg))"
     }
+
+    /// A field of a frame kept as `.unknown`; nil for decoded kinds.
+    private func raw(_ key: String) -> CeliadorAPI.JSONValue? {
+        guard case .unknown(_, let value) = payload else { return nil }
+        return value.objectValue?[key]
+    }
+}
+
+extension CeliadorAPI.SessionEvent {
+    /// `seq` and `at` of a decoded kind (every kind carries both); nil for `.unknown`.
+    fileprivate var stamp: (seq: Int, at: String)? {
+        switch self {
+        case .activity(let e): return (e.seq, e.at)
+        case .delta(let e): return (e.seq, e.at)
+        case .message(let e): return (e.seq, e.at)
+        case .tool(let e): return (e.seq, e.at)
+        case .toolResult(let e): return (e.seq, e.at)
+        case .approval(let e): return (e.seq, e.at)
+        case .question(let e): return (e.seq, e.at)
+        case .diff(let e): return (e.seq, e.at)
+        case .state(let e): return (e.seq, e.at)
+        case .done(let e): return (e.seq, e.at)
+        case .error(let e): return (e.seq, e.at)
+        case .truncated(let e): return (e.seq, e.at)
+        case .unknown: return nil
+        }
+    }
 }
 
 /// Any JSON value, for payloads whose shape the app doesn't own (tool inputs).
-enum JSONValue: Codable, Equatable {
-    case string(String), number(Double), bool(Bool), array([JSONValue]), object([String: JSONValue]), null
+typealias JSONValue = CeliadorAPI.JSONValue
 
-    init(from decoder: Decoder) throws {
-        let c = try decoder.singleValueContainer()
-        if c.decodeNil() { self = .null }
-        else if let b = try? c.decode(Bool.self) { self = .bool(b) }
-        else if let n = try? c.decode(Double.self) { self = .number(n) }
-        else if let s = try? c.decode(String.self) { self = .string(s) }
-        else if let a = try? c.decode([JSONValue].self) { self = .array(a) }
-        else { self = .object(try c.decode([String: JSONValue].self)) }
+extension CeliadorAPI.JSONValue {
+    var stringValue: String? {
+        if case .string(let s) = self { return s }
+        return nil
     }
 
-    func encode(to encoder: Encoder) throws {
-        var c = encoder.singleValueContainer()
-        switch self {
-        case .string(let s): try c.encode(s)
-        case .number(let n): try c.encode(n)
-        case .bool(let b): try c.encode(b)
-        case .array(let a): try c.encode(a)
-        case .object(let o): try c.encode(o)
-        case .null: try c.encodeNil()
-        }
+    /// A whole number, also when it arrived as a double ("seq": 3.0).
+    var intValue: Int? {
+        if case .number(let n) = self, n.isFinite, n.rounded() == n, abs(n) < 1e15 { return Int(n) }
+        return nil
+    }
+
+    var objectValue: [String: CeliadorAPI.JSONValue]? {
+        if case .object(let o) = self { return o }
+        return nil
     }
 
     /// Text for display: strings as-is, whole numbers without ".0", arrays and

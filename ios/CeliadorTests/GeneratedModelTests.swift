@@ -37,6 +37,43 @@ struct GeneratedModelTests {
         #expect(f == FileContent(path: "a.ts", content: "x", encoding: "utf8", truncated: false))
     }
 
+    @Test func sessionEventDecodesThroughTheContract() throws {
+        let e = try decode(SessionEvent.self, #"{"seq":4,"at":"2026-11-29T10:00:00Z","kind":"tool","callId":"c1","name":"Edit","input":{"file_path":"a.swift","replace_all":true,"limit":50}}"#)
+        guard case .tool(let tool) = e.payload else {
+            Issue.record("expected .tool, got \(e.payload)")
+            return
+        }
+        #expect(tool.callId == "c1")
+        #expect(e.seq == 4 && e.at == "2026-11-29T10:00:00Z")
+        #expect(e.input == ["file_path": "a.swift", "replace_all": "true", "limit": "50"])
+        #expect(e.text == nil)
+    }
+
+    @Test func typedFieldsComeThrough() throws {
+        let message = try decode(SessionEvent.self, #"{"seq":1,"at":"2026-11-29T10:00:00Z","kind":"message","role":"assistant","text":"Done."}"#)
+        let state = try decode(SessionEvent.self, #"{"seq":2,"at":"2026-11-29T10:00:01Z","kind":"state","state":"awaiting"}"#)
+        #expect(message.role == "assistant" && message.text == "Done.")
+        #expect(state.state == .awaiting)
+    }
+
+    /// A known kind that doesn't match the contract (no `at`) is still shown from its raw fields.
+    @Test func offContractFrameKeepsItsFields() throws {
+        let e = try decode(SessionEvent.self, #"{"seq":3,"kind":"toolResult","callId":"c1","ok":false}"#)
+        guard case .unknown(let kind, _) = e.payload else {
+            Issue.record("expected .unknown, got \(e.payload)")
+            return
+        }
+        #expect(kind == "toolResult" && e.kind == "toolResult")
+        #expect(e.seq == 3 && e.at == nil)
+        #expect(e.callId == "c1" && e.ok == false)
+    }
+
+    @Test func newerKindIsKept() throws {
+        let e = try decode(SessionEvent.self, #"{"seq":9,"at":"2026-11-29T10:00:00Z","kind":"thinking","text":"hmm"}"#)
+        #expect(e.kind == "thinking" && e.seq == 9)
+        #expect(e.text == "hmm")
+    }
+
     @Test func editorWorkspaceIsIdentifiedByRemote() throws {
         let ws = try decode(EditorWorkspace.self, #"{"name":"celiador","remoteUrl":"https://github.com/Cliefden/celiador.git"}"#)
         #expect(ws.id == "https://github.com/Cliefden/celiador.git")
