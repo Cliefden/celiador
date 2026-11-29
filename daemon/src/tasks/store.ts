@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { normalizeUsage } from "../sessions/store";
 import type { SessionUsage } from "../sessions/types";
 
 /**
@@ -201,7 +202,13 @@ export class TaskStore {
   private tasks: Task[];
 
   constructor(private readonly file: string) {
-    this.tasks = readJson<Task[]>(file) ?? [];
+    // Usage saved before the cache-token fields existed is brought up to the API shape.
+    this.tasks = (readJson<Task[]>(file) ?? []).map((t) => {
+      if (t.usage === undefined) return t;
+      const { usage: raw, ...rest } = t;
+      const usage = normalizeUsage(raw);
+      return usage ? { ...rest, usage } : rest;
+    });
   }
 
   list(): Task[] {
