@@ -202,6 +202,27 @@ async function main(): Promise<void> {
 	ok("user budget: total held under the cap", ringStore.logSize() <= 120_000, `${ringStore.logSize()}`);
 	ok("user budget: the least recently updated session is trimmed first, the active one kept whole", ringStore.logSize(r1.id) < 50_000 - 5_000 && ringStore.replay(r3.id, 0).events.length === 9, `${ringStore.logSize(r1.id)} / ${ringStore.replay(r3.id, 0).events.length}`);
 	ringStore.discard();
+	// Sessions and tasks saved before the cache-token fields come back in the API's shape.
+	{
+		const oldDir = path.join(HOME, "old-shape");
+		fs.mkdirSync(oldDir, { recursive: true });
+		const stamp = "2026-10-01T00:00:00.000Z";
+		const base = { userId: "old-user", origin: "editor", runner: "server", state: "done", runnerConnected: false, lastSeq: 0, createdAt: stamp, updatedAt: new Date().toISOString() };
+		fs.writeFileSync(path.join(oldDir, "meta.json"), JSON.stringify({ sessions: [
+			{ ...base, id: "00000000-0000-4000-8000-000000000001", title: "old usage", usage: { requests: 2, inputTokens: 100, outputTokens: 20, costUsd: 0.01 }, repo: { url: "https://github.com/o/n.git", branch: "b", base: "main", existingBranch: false, pushable: true } },
+			{ ...base, id: "00000000-0000-4000-8000-000000000002", title: "no usage" },
+		] }));
+		const oldStore = new SessionStore("old-user", path.join(oldDir, "meta.json"), path.join(oldDir, "log"));
+		const [withUsage, withoutUsage] = ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"].map((id) => oldStore.get(id));
+		ok("old session usage gains zeroed cache-token fields", JSON.stringify(withUsage?.usage) === JSON.stringify({ requests: 2, inputTokens: 100, cacheReadTokens: 0, cacheWriteTokens: 0, outputTokens: 20, costUsd: 0.01 }), JSON.stringify(withUsage?.usage));
+		ok("old session repo gains remoteSha \"\"", withUsage?.repo?.remoteSha === "" && withUsage.repo.pushable === true, JSON.stringify(withUsage?.repo));
+		ok("a session without usage stays without", withoutUsage !== undefined && !("usage" in withoutUsage), JSON.stringify(withoutUsage));
+		oldStore.discard();
+		const { TaskStore } = await import("../src/tasks/store.ts");
+		fs.writeFileSync(path.join(oldDir, "tasks.json"), JSON.stringify([{ id: "t-old", title: "T", createdAt: stamp, updatedAt: stamp, usage: { requests: 1, inputTokens: 5, outputTokens: 1, costUsd: 0 } }]));
+		const oldTask = new TaskStore(path.join(oldDir, "tasks.json")).get("t-old");
+		ok("old task usage gains zeroed cache-token fields", oldTask?.usage?.cacheReadTokens === 0 && oldTask.usage.cacheWriteTokens === 0 && oldTask.usage.requests === 1, JSON.stringify(oldTask?.usage));
+	}
 	// ── Session ids: only well-formed ids reach a lookup or the disk ─────────
 	console.log("\n== session ids ==");
 	{

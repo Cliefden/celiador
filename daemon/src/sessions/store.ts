@@ -59,6 +59,45 @@ interface LogFile {
  * immediately; plain event appends are debounced. Writes are atomic (tmp+rename).
  * (A legacy single-file `log/<userId>.json` is migrated on first load.)
  */
+const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+
+/**
+ * Usage as the API promises it (every field a number). Sessions and tasks saved
+ * before a field existed (`cacheReadTokens` / `cacheWriteTokens`) lack it, and a
+ * client that decodes the spec strictly would drop the whole usage.
+ */
+export function normalizeUsage(usage: Partial<SessionUsage> | undefined): SessionUsage | undefined {
+  if (!usage || typeof usage !== "object") return undefined;
+  return {
+    requests: num(usage.requests),
+    inputTokens: num(usage.inputTokens),
+    cacheReadTokens: num(usage.cacheReadTokens),
+    cacheWriteTokens: num(usage.cacheWriteTokens),
+    outputTokens: num(usage.outputTokens),
+    costUsd: num(usage.costUsd),
+  };
+}
+
+/** A persisted session brought up to the current shape (see normalizeUsage). */
+function normalizeSession(session: Session): Session {
+  const out: Session = { ...session };
+  if (session.usage !== undefined) {
+    const usage = normalizeUsage(session.usage);
+    if (usage) out.usage = usage;
+    else delete out.usage;
+  }
+  if (session.repo) {
+    const repo = session.repo as Partial<SessionRepo> & Pick<SessionRepo, "url" | "branch" | "base">;
+    out.repo = {
+      ...repo,
+      existingBranch: repo.existingBranch === true,
+      pushable: repo.pushable === true,
+      remoteSha: typeof repo.remoteSha === "string" ? repo.remoteSha : "",
+    };
+  }
+  return out;
+}
+
 export class SessionStore {
   private sessions: Session[] = [];
   private logs = new Map<string, SessionEvent[]>();
@@ -75,7 +114,7 @@ export class SessionStore {
     private logDir: string,
     private budget: { session: number; user: number } = { session: SESSION_LOG_BYTES, user: USER_LOG_BYTES }
   ) {
-    this.sessions = readJson<MetaFile>(metaFile)?.sessions ?? [];
+    this.sessions = (readJson<MetaFile>(metaFile)?.sessions ?? []).map(normalizeSession);
     const legacy = `${logDir}.json`;
     const legacyLogs = readJson<LogFile>(legacy)?.logs;
     for (const s of this.sessions) {
