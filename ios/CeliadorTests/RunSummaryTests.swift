@@ -10,10 +10,11 @@ struct RunSummaryTests {
     }
 
     private func task(state: String, prUrl: String? = nil) -> AgentTask {
-        var json = #"{"id":"t1","repo":{"owner":"o","name":"r","url":"https://github.com/o/r"},"state":"\#(state)""#
-        if let prUrl { json += #","prUrl":"\#(prUrl)""# }
-        json += "}"
-        return try! JSONDecoder().decode(AgentTask.self, from: Data(json.utf8))
+        AgentTask(
+            id: "t1", repo: .init(owner: "o", name: "r", url: "https://github.com/o/r"),
+            title: "T", prompt: "P", branch: "b", source: .manual, state: .init(rawValue: state),
+            prUrl: prUrl, createdAt: "2026-11-17T10:00:00Z", updatedAt: "2026-11-17T10:00:00Z"
+        )
     }
 
     @Test func consecutiveReadsCollapseIntoOneLine() {

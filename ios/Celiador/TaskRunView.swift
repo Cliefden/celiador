@@ -144,7 +144,7 @@ enum RunSummary {
         if let task, task.prNumber != nil || task.prUrl != nil {
             steps.append(RunStep(id: Int.max - 1, text: "Opened the pull request", ok: true))
         }
-        if task?.state == "merged" {
+        if task?.state == .merged {
             steps.append(RunStep(id: Int.max, text: "Merged", ok: true))
         }
         return steps
@@ -294,7 +294,7 @@ struct TaskRunView: View {
                         }
                         .tint(Theme.attention)
                     }
-                    if task.state == "failed", let error = task.error {
+                    if task.state == .failed, let error = task.error {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
                             .font(.footnote)
                             .foregroundStyle(Theme.red)
@@ -371,8 +371,8 @@ struct TaskRunView: View {
     /// A cloud run never reads as "your Mac": the place follows `isCloud` first,
     /// and the machine name only applies to an editor dispatch.
     private func runnerLine(_ task: AgentTask, now: Date) -> String {
-        let finished = task.isFinished || task.state == "pr-open"
-        let verb = finished ? "Ran" : (task.state == "queued" ? "Queued" : "Running")
+        let finished = task.isFinished || task.state == .prOpen
+        let verb = finished ? "Ran" : (task.state == .queued ? "Queued" : "Running")
         let place: String
         if task.isCloud {
             place = "in the cloud"
@@ -383,7 +383,7 @@ struct TaskRunView: View {
         }
         var parts = ["\(verb) \(place)"]
         let end = finished ? (task.finishedAt ?? task.updatedAt) : nil
-        if task.state != "queued", let elapsed = RelativeTime.elapsed(from: task.startedStamp, to: end, now: now) {
+        if task.state != .queued, let elapsed = RelativeTime.elapsed(from: task.startedStamp, to: end, now: now) {
             parts.append(elapsed)
         }
         if let cost = task.settledCost { parts.append(cost) }
@@ -437,7 +437,7 @@ struct TaskRunView: View {
             sectionTitle("What the agent did")
             if steps.isEmpty {
                 Text(task.sessionId == nil
-                     ? (task.state == "queued" ? "Nothing yet — it starts when \(task.isCloud ? "a cloud runner" : "your Mac") picks it up." : "No steps recorded for this run.")
+                     ? (task.state == .queued ? "Nothing yet — it starts when \(task.isCloud ? "a cloud runner" : "your Mac") picks it up." : "No steps recorded for this run.")
                      : (log.loaded ? "No tool steps recorded yet." : "Loading the run…"))
                     .font(.subheadline)
                     .foregroundStyle(Theme.dim)
@@ -546,16 +546,16 @@ struct TaskRunView: View {
     // MARK: Bottom: follow-up + merge
 
     private func canFollowUp(_ task: AgentTask) -> Bool {
-        task.sessionId != nil && !["merged", "cancelled"].contains(task.state)
+        task.sessionId != nil && ![.merged, .cancelled].contains(task.state)
     }
 
     private func canMerge(_ task: AgentTask) -> Bool {
-        task.state == "pr-open" && task.pr?.mergeable != false && !merging
+        task.state == .prOpen && task.pr?.mergeable != false && !merging
     }
 
     @ViewBuilder
     private func bottomBar(_ task: AgentTask) -> some View {
-        if canFollowUp(task) || task.state == "pr-open" || task.isActive {
+        if canFollowUp(task) || task.state == .prOpen || task.isActive {
             VStack(alignment: .leading, spacing: 10) {
                 if canFollowUp(task) {
                     Text("Send it back with a follow-up")
@@ -603,8 +603,8 @@ struct TaskRunView: View {
     private func mergeTitle(_ task: AgentTask) -> String {
         if merging { return "Merging…" }
         switch task.state {
-        case "pr-open": return task.pr?.mergeable == false ? "Conflicts — resolve on GitHub" : "Approve and merge"
-        case "failed": return "No pull request to merge"
+        case .prOpen: return task.pr?.mergeable == false ? "Conflicts — resolve on GitHub" : "Approve and merge"
+        case .failed: return "No pull request to merge"
         default: return "Approve and merge when the PR opens"
         }
     }

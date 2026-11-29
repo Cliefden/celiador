@@ -62,7 +62,7 @@ final class AppModel {
     }
 
     var needsYouTasks: [AgentTask] { tasks.filter(needsYou) }
-    var readyTasks: [AgentTask] { tasks.filter { $0.state == "pr-open" && !needsYou($0) } }
+    var readyTasks: [AgentTask] { tasks.filter { $0.state == .prOpen && !needsYou($0) } }
     var runningTasks: [AgentTask] { tasks.filter { $0.isActive && !needsYou($0) } }
     var finishedTasks: [AgentTask] { tasks.filter(\.isFinished) }
 
@@ -141,12 +141,12 @@ final class AppModel {
             ISO8601DateFormatter().string(from: Date().addingTimeInterval(-ago))
         }
         sessions = [
-            Session(id: "s1", title: "Refactor auth middleware", origin: "editor", runner: "editor", state: .awaiting, runnerConnected: true, lastSeq: 42, createdAt: iso(1800), updatedAt: iso(70)),
-            Session(id: "s2", title: "Fix flaky checkout test", origin: "editor", runner: "editor", state: .error, runnerConnected: false, lastSeq: 18, createdAt: iso(5400), updatedAt: iso(300)),
-            Session(id: "s3", title: "Add dark-mode toggle to settings", origin: "phone", runner: "server", state: .running, runnerConnected: true, lastSeq: 7, createdAt: iso(300), updatedAt: iso(9)),
-            Session(id: "s4", title: "Migrate API client to async/await", origin: "editor", runner: "editor", state: .running, runnerConnected: true, lastSeq: 55, createdAt: iso(720), updatedAt: iso(26)),
-            Session(id: "s5", title: "Update README and changelog", origin: "editor", runner: "editor", state: .done, runnerConnected: false, lastSeq: 90, createdAt: iso(90000), updatedAt: iso(7200)),
-            Session(id: "s6", title: "Investigate memory leak in widget", origin: "phone", runner: "server", state: .done, runnerConnected: false, lastSeq: 33, createdAt: iso(200000), updatedAt: iso(93000)),
+            Session(id: "s1", userId: "demo", title: "Refactor auth middleware", origin: .editor, runner: .editor, state: .awaiting, runnerConnected: true, lastSeq: 42, createdAt: iso(1800), updatedAt: iso(70)),
+            Session(id: "s2", userId: "demo", title: "Fix flaky checkout test", origin: .editor, runner: .editor, state: .error, runnerConnected: false, lastSeq: 18, createdAt: iso(5400), updatedAt: iso(300)),
+            Session(id: "s3", userId: "demo", title: "Add dark-mode toggle to settings", origin: .phone, runner: .server, state: .running, runnerConnected: true, lastSeq: 7, createdAt: iso(300), updatedAt: iso(9)),
+            Session(id: "s4", userId: "demo", title: "Migrate API client to async/await", origin: .editor, runner: .editor, state: .running, runnerConnected: true, lastSeq: 55, createdAt: iso(720), updatedAt: iso(26)),
+            Session(id: "s5", userId: "demo", title: "Update README and changelog", origin: .editor, runner: .editor, state: .done, runnerConnected: false, lastSeq: 90, createdAt: iso(90000), updatedAt: iso(7200)),
+            Session(id: "s6", userId: "demo", title: "Investigate memory leak in widget", origin: .phone, runner: .server, state: .done, runnerConnected: false, lastSeq: 33, createdAt: iso(200000), updatedAt: iso(93000)),
         ]
         activity = [
             "s3": "Editing SettingsView.swift — wiring the toggle binding",
@@ -336,8 +336,8 @@ final class AppModel {
         #if os(iOS)
         // Any editor-run session proves the desktop is paired to this account;
         // one the editor started itself is a session mirrored to the phone.
-        if latest.contains(where: { $0.runner == "editor" }) { Telemetry.onboarding(.editorPaired) }
-        if latest.contains(where: { $0.origin == "editor" }) { Telemetry.onboarding(.firstSessionMirrored) }
+        if latest.contains(where: { $0.runner == .editor }) { Telemetry.onboarding(.editorPaired) }
+        if latest.contains(where: { $0.origin == .editor }) { Telemetry.onboarding(.firstSessionMirrored) }
         #endif
         let active = Set(latest.filter { $0.state.isActive }.map(\.id))
         activity = activity.filter { active.contains($0.key) }
