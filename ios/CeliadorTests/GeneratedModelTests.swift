@@ -132,6 +132,17 @@ struct GeneratedModelTests {
         #expect(repos[0].app && !repos[0].verified && repos[0].private == true)
     }
 
+    @Test func gitAndTaskResultsDecode() throws {
+        let push = try decode(GitPushResult.self, #"{"ok":true,"branch":null}"#)
+        #expect(push.branch == nil && push.remote == nil)
+        let pr = try decode(GitPullRequest.self, #"{"url":"https://github.com/o/r/compare/main...b","created":false}"#)
+        #expect(URL(string: pr.url) != nil && !pr.created)
+        let merge = try decode(GitMergeResult.self, #"{"ok":true,"merged":true,"sha":"abc","url":"https://github.com/o/r/pull/8","taskId":"t1"}"#)
+        #expect(merge.merged && merge.taskId == "t1")
+        let task = try decode(TaskMergeResult.self, #"{"ok":true,"merged":true,"url":"https://github.com/o/r/pull/8"}"#)
+        #expect(task.merged && task.sha == nil)
+    }
+
     @Test func editorWorkspaceIsIdentifiedByRemote() throws {
         let ws = try decode(EditorWorkspace.self, #"{"name":"celiador","remoteUrl":"https://github.com/Cliefden/celiador.git"}"#)
         #expect(ws.id == "https://github.com/Cliefden/celiador.git")

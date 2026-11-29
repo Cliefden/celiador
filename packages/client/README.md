@@ -188,7 +188,8 @@ extension), `TaskList`, `CloudRepo`, `DaemonConfig` (`Config`), `Profile`,
 `UsagePeriod`/`UsageDay`/`AgentTaskSummary` (`Me.Period`/`Me.HistoryItem`/
 `Me.Tasks`), and the chats (`ChatSummary` = `Chat`, `ChatMessage`; the
 response envelope `ChatDetail` stays a two-field struct of them, as the spec
-describes it inline). Enums there are RawRepresentable structs, so a
+describes it inline), and the git and task action results (`GitPushResult`,
+`GitPullRequest`, `GitMergeResult`, `TaskMergeResult`). Enums there are RawRepresentable structs, so a
 `switch` needs a `default`, and unknown values read as their raw value.
 Required fields are strict: the daemon brings older persisted data up to the
 contract when it loads it (`normalizeUsage` in `daemon/src/sessions/store.ts`).
@@ -196,7 +197,7 @@ contract when it loads it (`normalizeUsage` in `daemon/src/sessions/store.ts`).
 the screens read (`text`, `name`, `input`, …). A frame the contract can't
 decode, whether a newer kind or an off-contract one, is kept as `.unknown`
 with its raw JSON, and the accessors read that, so the log never loses a
-frame. `JSONValue` is the generated one. Still hand-written: the git and task
-action results (`GitPushResult`, `GitPullRequest`, `GitMergeResult`,
-`TaskMergeResult`), whose shapes the spec gives inline rather than as named
-schemas.
+frame. `JSONValue` is the generated one. Every response model the app reads
+now comes from the contract; a response the app starts reading should get a
+named schema in `components.schemas` (not an inline one) so it gets a type
+here too.

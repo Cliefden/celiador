@@ -379,27 +379,16 @@ extension CeliadorAPI.GitFileStatus: Identifiable, Hashable {
 typealias GitStatus = CeliadorAPI.GitStatus
 
 /// Where the run's branch went (POST /api/sessions/:id/git/push).
-struct GitPushResult: Codable {
-    let branch: String?
-    let remote: String?
-}
+typealias GitPushResult = CeliadorAPI.GitPushResult
 
 /// The pull request for the run's branch (POST /api/sessions/:id/git/pr): opened
 /// now (`created`), already open, or — when the editor has no GitHub sign-in — a
 /// compare link to finish it in the browser.
-struct GitPullRequest: Codable {
-    let url: String?
-    let created: Bool
-}
+typealias GitPullRequest = CeliadorAPI.GitPullRequest
 
-/// The outcome of merging the run's pull request (POST /api/sessions/:id/git/merge).
-struct GitMergeResult: Codable {
-    let merged: Bool
-    let sha: String?
-    let url: String?
-    /// The agent task that moved to `merged`, when the run belonged to one.
-    let taskId: String?
-}
+/// The outcome of merging the run's pull request (POST /api/sessions/:id/git/merge);
+/// `taskId` is the agent task that moved to `merged`, when the run belonged to one.
+typealias GitMergeResult = CeliadorAPI.GitMergeResult
 
 // MARK: - Workspace files (served by the daemon: /api/sessions/:id/files|file)
 
@@ -460,11 +449,6 @@ extension CeliadorAPI.TaskAwaiting {
 }
 
 /// Outcome of POST /api/tasks/:id/merge.
-struct TaskMergeResult: Codable {
-    let ok: Bool?
-    let merged: Bool
-    let sha: String?
-    let url: String?
-}
+typealias TaskMergeResult = CeliadorAPI.TaskMergeResult
 
 typealias TaskList = CeliadorAPI.TaskList

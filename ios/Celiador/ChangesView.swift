@@ -280,7 +280,7 @@ struct ChangesView: View {
 
     private var pullRequestBar: some View {
         HStack(spacing: 10) {
-            if let pullRequest, let url = pullRequest.url.flatMap(URL.init) {
+            if let pullRequest, let url = URL(string: pullRequest.url) {
                 Image(systemName: "arrow.triangle.pull").foregroundStyle(Theme.accentBright)
                 Text(pullRequest.created ? "Pull request opened" : "Pull request ready")
                     .font(.footnote).foregroundStyle(Theme.ink)
@@ -375,7 +375,7 @@ struct ChangesView: View {
                 pullRequest = result
                 Telemetry.signal(.phonePullRequest, ["created": result.created ? "true" : "false"])
                 Haptics.success()
-                toast = result.created ? "Pull request opened" : (result.url == nil ? "Pushed" : "Pull request ready")
+                toast = result.created ? "Pull request opened" : "Pull request ready"
                 showPullRequest = false
             } catch {
                 Telemetry.error(.git, "pullRequest", error)
