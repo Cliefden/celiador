@@ -140,11 +140,15 @@ struct RunUsage: Codable, Hashable {
 /// A repo open in the user's editor(s) right now (daemon presence). Feeds the
 /// phone's "from your editor" repo picker; `remoteUrl` is a normalised https
 /// clone URL the cloud run can clone directly.
-struct EditorWorkspace: Codable, Identifiable, Hashable {
-    let name: String
-    let remoteUrl: String
-    let branch: String?
-    var id: String { remoteUrl }
+typealias EditorWorkspace = CeliadorAPI.WorkspaceEntry
+
+extension CeliadorAPI.WorkspaceEntry: Identifiable, Hashable {
+    public var id: String { remoteUrl }
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(name)
+        hasher.combine(remoteUrl)
+        hasher.combine(branch)
+    }
 }
 
 /// One entry in a session's event log. The daemon sends a discriminated union
@@ -406,18 +410,19 @@ struct ChatDetail: Codable {
 // MARK: - Run review (git, served by the editor runner over the relay)
 
 /// One changed file in the session repo's working copy.
-struct GitFileStatus: Codable, Identifiable, Hashable {
-    let path: String
-    /// "M" modified, "A" added, "D" deleted, "R" renamed, "U" untracked.
-    let status: String
-    var id: String { path }
+/// `status`: "M" modified, "A" added, "D" deleted, "R" renamed, "U" untracked.
+typealias GitFileStatus = CeliadorAPI.GitFileStatus
+
+extension CeliadorAPI.GitFileStatus: Identifiable, Hashable {
+    public var id: String { path }
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(path)
+        hasher.combine(status)
+    }
 }
 
 /// The working copy's review state (GET /api/sessions/:id/git/status).
-struct GitStatus: Codable {
-    let branch: String?
-    let files: [GitFileStatus]
-}
+typealias GitStatus = CeliadorAPI.GitStatus
 
 /// Where the run's branch went (POST /api/sessions/:id/git/push).
 struct GitPushResult: Codable {
@@ -445,22 +450,20 @@ struct GitMergeResult: Codable {
 // MARK: - Workspace files (served by the daemon: /api/sessions/:id/files|file)
 
 /// One entry in a workspace directory listing.
-struct FileEntry: Codable, Identifiable, Hashable {
-    let name: String
-    let type: String // "file" | "dir"
-    let size: Int?
+typealias FileEntry = CeliadorAPI.FsEntry
 
-    var id: String { name }
-    var isDir: Bool { type == "dir" }
+extension CeliadorAPI.FsEntry: Identifiable, Hashable {
+    public var id: String { name }
+    var isDir: Bool { type == .dir }
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(name)
+        hasher.combine(type)
+        hasher.combine(size)
+    }
 }
 
 /// A file's contents (GET /api/sessions/:id/file). `truncated` when it exceeded the cap.
-struct FileContent: Codable {
-    let path: String
-    let content: String
-    let encoding: String
-    let truncated: Bool
-}
+typealias FileContent = CeliadorAPI.FileContent
 
 // MARK: - Agent tasks (the queue: GET /api/tasks)
 

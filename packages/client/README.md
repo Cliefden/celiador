@@ -163,22 +163,25 @@ on them:
 A known kind with a malformed body still throws: that's a daemon bug, not a
 new version.
 
-### Using it from the iOS app (proposal, not done yet)
+### Using it from the iOS app
 
-The app doesn't use these types yet; its hand-written models in `ios/Shared/`
-stay until they're switched over one at a time. The proposed wiring is an
-XcodeGen source path, so the generated file compiles into the same targets as
-`Shared/` and nothing is copied:
+The file is an XcodeGen source of the app (and watch) target in
+`ios/project.yml`, so it compiles beside `Shared/` and nothing is copied. Point
+at the file, not the folder: a folder listed in two targets ends up in two
+groups and Xcode refuses the project.
 
 ```yaml
-# ios/project.yml, in each target that compiles the API code (app, widgets)
 sources:
-  - path: ../packages/client/swift
-    group: Shared/Generated
+  - path: ../packages/client/swift/CeliadorAPI.swift
 ```
 
-Then replace a hand-written model with a typealias (`typealias Session =
-CeliadorAPI.Session`) or use the namespaced type directly, screen by screen,
-with the decode tests in `ios/` covering the switch. Because the file has no
-imports and is Swift 6 clean, the widget and Live Activity targets can take it
-as is.
+Hand-written models in `ios/Shared/Models.swift` switch over one at a time: a
+typealias (`typealias GitStatus = CeliadorAPI.GitStatus`) plus an extension for
+app-side conformances (`Identifiable`, `Hashable`; `Hashable` is written by
+hand because Swift only synthesizes it in the type's own file). Each switch gets
+a decode test in `ios/CeliadorTests/GeneratedModelTests.swift`. Switched so far:
+`GitFileStatus`, `GitStatus`, `FileEntry` (`FsEntry`), `FileContent`,
+`EditorWorkspace` (`WorkspaceEntry`). The rest (sessions, events, tasks,
+profile, usage) carry tolerant decoding the generated types don't have yet
+(a malformed optional field must not drop the row), so they stay hand-written
+until the generator can emit that.
