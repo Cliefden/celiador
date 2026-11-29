@@ -71,15 +71,13 @@ struct AccountView: View {
 
             if let me {
                 Section {
-                    if let limit = me.limits.dailyUsd {
-                        UsageMeter(label: "Agent spend", used: me.usage.costUsd ?? 0, limit: limit, format: RunUsage.formatCost)
-                    }
-                    UsageMeter(label: "Requests", used: Double(me.usage.requests), limit: Double(me.limits.dailyRequests), format: UsageMeter.compact)
+                    UsageMeter(label: "Agent spend", used: me.usage.costUsd, limit: me.limits.dailyUsd, format: RunUsage.formatCost)
+                    UsageMeter(label: "Requests", used: Double(me.usage.requests), limit: me.limits.dailyRequests, format: UsageMeter.compact)
                     // Token caps are off by default (the budget is in dollars): a meter
                     // only when one is set, otherwise the plain count.
                     if me.limits.dailyInput > 0 || me.limits.dailyOutput > 0 {
-                        UsageMeter(label: "Input tokens", used: Double(me.usage.inputTokens), limit: Double(me.limits.dailyInput), format: UsageMeter.compact)
-                        UsageMeter(label: "Output tokens", used: Double(me.usage.outputTokens), limit: Double(me.limits.dailyOutput), format: UsageMeter.compact)
+                        UsageMeter(label: "Input tokens", used: Double(me.usage.inputTokens), limit: me.limits.dailyInput, format: UsageMeter.compact)
+                        UsageMeter(label: "Output tokens", used: Double(me.usage.outputTokens), limit: me.limits.dailyOutput, format: UsageMeter.compact)
                     } else {
                         LabeledContent("Tokens", value: Self.tokens(me.usage))
                     }
@@ -92,11 +90,11 @@ struct AccountView: View {
 
                 if let period = me.period {
                     Section {
-                        LabeledContent("Agent spend", value: RunUsage.formatCost(period.usage.costUsd ?? 0))
+                        LabeledContent("Agent spend", value: RunUsage.formatCost(period.usage.costUsd))
                         LabeledContent("Requests", value: UsageMeter.compact(Double(period.usage.requests)))
                         LabeledContent("Tokens", value: Self.tokens(period.usage))
                         if let history = me.history, !history.isEmpty {
-                            UsageHistoryChart(days: history, dailyBudget: me.limits.dailyUsd ?? 0)
+                            UsageHistoryChart(days: history, dailyBudget: me.limits.dailyUsd)
                         }
                     } header: {
                         Text(Self.periodTitle(period))
@@ -106,23 +104,17 @@ struct AccountView: View {
             .listRowBackground(Theme.panel)
                 }
 
-                if let tasks = me.tasks {
-                    Section {
-                        LabeledContent("Merged, last 7 days", value: "\(tasks.mergedLast7Days)")
-                        LabeledContent("Waiting for review", value: "\(tasks.prOpen)")
-                        LabeledContent("Running now", value: "\(tasks.running) of \(tasks.concurrency)")
-                        if let cost = tasks.costUsdLast7Days {
-                            LabeledContent("Agent spend, last 7 days", value: RunUsage.formatCost(cost))
-                        }
-                    } header: {
-                        Text("Agent pull requests")
-                    } footer: {
-                        Text(tasks.costUsdLast7Days == nil
-                             ? "Queued issues become pull requests; the merged count is the one number Celiador steers by."
-                             : "Queued issues become pull requests; the merged count is the one number Celiador steers by. Spend is what those runs cost at Celiador's published rates.")
-                    }
+                Section {
+                    LabeledContent("Merged, last 7 days", value: "\(me.tasks.mergedLast7Days)")
+                    LabeledContent("Waiting for review", value: "\(me.tasks.prOpen)")
+                    LabeledContent("Running now", value: "\(me.tasks.running) of \(me.tasks.concurrency)")
+                    LabeledContent("Agent spend, last 7 days", value: RunUsage.formatCost(me.tasks.costUsdLast7Days))
+                } header: {
+                    Text("Agent pull requests")
+                } footer: {
+                    Text("Queued issues become pull requests; the merged count is the one number Celiador steers by. Spend is what those runs cost at Celiador's published rates.")
+                }
             .listRowBackground(Theme.panel)
-                    }
             }
 
             Section {
@@ -323,13 +315,13 @@ private struct UsageHistoryChart: View {
     let dailyBudget: Double
 
     private var ordered: [UsageDay] { days.reversed() }
-    private var peak: Double { max(dailyBudget, days.map { $0.usage.costUsd ?? 0 }.max() ?? 0) }
+    private var peak: Double { max(dailyBudget, days.map(\.usage.costUsd).max() ?? 0) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .bottom, spacing: 3) {
                 ForEach(ordered) { day in
-                    let cost = day.usage.costUsd ?? 0
+                    let cost = day.usage.costUsd
                     let over = dailyBudget > 0 && cost >= dailyBudget
                     RoundedRectangle(cornerRadius: 2, style: .continuous)
                         .fill(over ? Theme.attention : (day.id == days.first?.id ? Theme.accentBright : Theme.accent))
@@ -362,6 +354,6 @@ private struct UsageHistoryChart: View {
         .padding(.vertical, 6)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Agent spend, last \(days.count) days")
-        .accessibilityValue(days.map { "\(AccountView.dayLabel($0.day)): \(RunUsage.formatCost($0.usage.costUsd ?? 0))" }.joined(separator: ", "))
+        .accessibilityValue(days.map { "\(AccountView.dayLabel($0.day)): \(RunUsage.formatCost($0.usage.costUsd))" }.joined(separator: ", "))
     }
 }

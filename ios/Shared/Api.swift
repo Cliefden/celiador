@@ -681,7 +681,7 @@ final class Api {
 
     // MARK: - App data (profile + chat history, via the daemon)
 
-    private struct ProfileEnvelope: Codable { let profile: Profile }
+    private typealias ProfileEnvelope = CeliadorAPI.ProfileEnvelope
     private struct ChatsEnvelope: Codable { let chats: [ChatSummary] }
 
     /// The signed-in user's profile.
