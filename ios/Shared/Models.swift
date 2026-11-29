@@ -44,6 +44,25 @@ extension CeliadorAPI.CloudRepo: Identifiable, Hashable {
     public var id: String { url }
     var label: String { "\(owner)/\(name)" }
     public func hash(into hasher: inout Hasher) { hasher.combine(url) }
+    /// A queued task on this repo can run on the daemon when no editor has it
+    /// open: the App is installed and the link is proven with your GitHub
+    /// account (without that the App's token is never used).
+    var cloudReady: Bool { app && verified }
+}
+
+/// GET /api/github/account: the App is set up on this daemon; your GitHub account is connected.
+typealias GitHubAccount = CeliadorAPI.GitHubAccount
+
+/// POST /api/github/account/connect: links to open in a browser (one-time, `expiresIn` seconds).
+typealias GitHubConnectLinks = CeliadorAPI.GitHubConnectLinks
+
+/// GET /api/github/account/repos: a repo you can write to through the Celiador App.
+typealias GitHubRepo = CeliadorAPI.GitHubRepoChoice
+
+extension CeliadorAPI.GitHubRepoChoice: Identifiable, Hashable {
+    public var id: String { url }
+    var label: String { "\(owner)/\(name)" }
+    public func hash(into hasher: inout Hasher) { hasher.combine(url) }
 }
 
 typealias SessionSummary = Session

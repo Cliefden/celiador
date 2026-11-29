@@ -4166,6 +4166,81 @@ public enum CeliadorAPI {
         }
     }
 
+    public struct GitHubConnectLinks: Codable, Sendable, Equatable {
+        public var authorizeUrl: String
+        public var installUrl: String
+        /// Seconds.
+        public var expiresIn: Int
+
+        public init(
+            authorizeUrl: String,
+            installUrl: String,
+            expiresIn: Int
+        ) {
+            self.authorizeUrl = authorizeUrl
+            self.installUrl = installUrl
+            self.expiresIn = expiresIn
+        }
+    }
+
+    public struct GitHubRepoChoice: Codable, Sendable, Equatable {
+        public var url: String
+        public var owner: String
+        public var name: String
+        public var `private`: Bool
+        public var defaultBranch: String?
+        /// Already one of your repos.
+        public var linked: Bool
+
+        public init(
+            url: String,
+            owner: String,
+            name: String,
+            `private`: Bool,
+            defaultBranch: String? = nil,
+            linked: Bool
+        ) {
+            self.url = url
+            self.owner = owner
+            self.name = name
+            self.`private` = `private`
+            self.defaultBranch = defaultBranch
+            self.linked = linked
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case url
+            case owner
+            case name
+            case `private`
+            case defaultBranch
+            case linked
+        }
+
+        public init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.url = try container.decode(String.self, forKey: .url)
+            self.owner = try container.decode(String.self, forKey: .owner)
+            self.name = try container.decode(String.self, forKey: .name)
+            self.`private` = try container.decode(Bool.self, forKey: .`private`)
+            self.defaultBranch = (try? container.decodeIfPresent(String.self, forKey: .defaultBranch)) ?? nil
+            self.linked = try container.decode(Bool.self, forKey: .linked)
+        }
+    }
+
+    public struct GitHubRepoList: Codable, Sendable, Equatable {
+        public var login: String
+        public var repos: [CeliadorAPI.GitHubRepoChoice]
+
+        public init(
+            login: String,
+            repos: [CeliadorAPI.GitHubRepoChoice]
+        ) {
+            self.login = login
+            self.repos = repos
+        }
+    }
+
     public struct ReleaseAsset: Codable, Sendable, Equatable {
         public var file: String
         public var sha256: String
