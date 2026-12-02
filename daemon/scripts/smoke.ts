@@ -33,6 +33,8 @@ async function main(): Promise<void> {
 	// Stub the Anthropic upstream the gateway forwards to.
 	let gwBody: Record<string, unknown> | null = null;
 	let gwHeaders: Record<string, string> = {};
+	// When set, the mocked Anthropic API refuses /v1/messages with this status and error envelope.
+	let gwUpstreamError: { status: number; body: unknown } | null = null;
 	// The `message_start` usage the stub reports (a test swaps it to exercise cache pricing).
 	let gwStartUsage = '{"input_tokens":5,"output_tokens":0}';
 	const realFetch = globalThis.fetch;
@@ -82,6 +84,7 @@ async function main(): Promise<void> {
 		if (String(url).includes("/v1/messages")) {
 			gwBody = JSON.parse(init.body ?? "{}");
 			gwHeaders = init.headers ?? {};
+			if (gwUpstreamError) return json(gwUpstreamError.status, gwUpstreamError.body);
 			const sse = `event: message_start\ndata: {"type":"message_start","message":{"usage":${gwStartUsage}}}\n\n`
 				+ `event: message_delta\ndata: {"type":"message_delta","usage":{"output_tokens":3}}\n\n`;
 			return new Response(sse, { status: 200, headers: { "content-type": "text/event-stream" } });
@@ -154,6 +157,21 @@ async function main(): Promise<void> {
 	ok("anthropic-beta: allowlisted kept, billed (context-1m, code-execution) dropped", gwHeaders["anthropic-beta"] === "interleaved-thinking-2025-05-14,fine-grained-tool-streaming-2025-05-14", String(gwHeaders["anthropic-beta"]));
 	await (await app.request(GW, { method: "POST", headers: { ...authH, "anthropic-beta": "mcp-client-2025-04-04" }, body })).text();
 	ok("anthropic-beta: nothing allowed → header not sent", gwHeaders["anthropic-beta"] === undefined, String(gwHeaders["anthropic-beta"]));
+	// An upstream refusal of a streaming request keeps its status and JSON body, as the
+	// Anthropic API sends it. Relayed as a 200 "stream", the SDK fell back to
+	// non-streaming and the reply's text never reached the editor (celiador-editor#141).
+	const refusal = { type: "error", error: { type: "invalid_request_error", message: "max_tokens: too large" } };
+	gwUpstreamError = { status: 400, body: refusal };
+	const refused = await app.request(GW, { method: "POST", headers: authH, body });
+	ok("upstream 400 to a streaming request → 400 + the JSON error, not a 200 stream",
+		refused.status === 400 && (refused.headers.get("content-type") ?? "").includes("application/json") && JSON.stringify(await refused.json()) === JSON.stringify(refusal),
+		`got ${refused.status} ${refused.headers.get("content-type")}`);
+	gwUpstreamError = null;
+	const { describeUpstreamError } = await import("../src/gateway.ts");
+	ok("describeUpstreamError: status, model, stream and the error type + message",
+		describeUpstreamError(400, true, "m", JSON.stringify(refusal)) === "[gateway] upstream 400 model=m stream=true invalid_request_error: max_tokens: too large"
+		&& describeUpstreamError(502, false, "m", "<html>") === "[gateway] upstream 502 model=m stream=false",
+		describeUpstreamError(400, true, "m", JSON.stringify(refusal)));
 
 	// ── Relay ────────────────────────────────────────────────────────────────
 	console.log("\n== relay ==");

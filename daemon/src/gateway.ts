@@ -79,6 +79,26 @@ export function withoutEffort(outputConfig: unknown): Record<string, unknown> | 
   return Object.keys(rest).length > 0 ? rest : undefined;
 }
 
+/**
+ * One log line per upstream refusal: its status, error type and message (the
+ * Anthropic error envelope, never the request), so a 400 can be diagnosed from
+ * the daemon log. Exported for the smoke test.
+ */
+export function describeUpstreamError(status: number, streaming: boolean, model: string, body: string): string {
+  let detail = "";
+  try {
+    const { error } = JSON.parse(body) as { error?: { type?: unknown; message?: unknown } };
+    if (error && typeof error === "object") detail = `${String(error.type)}: ${String(error.message)}`;
+  } catch {
+    /* not JSON */
+  }
+  return `[gateway] upstream ${status} model=${model} stream=${streaming}${detail ? ` ${detail.slice(0, 300)}` : ""}`;
+}
+
+function logUpstreamError(status: number, streaming: boolean, model: string, body: string): void {
+  console.warn(describeUpstreamError(status, streaming, model, body));
+}
+
 export async function anthropicGateway(c: Context) {
   let body: Record<string, unknown>;
   try {
@@ -133,10 +153,15 @@ export async function anthropicGateway(c: Context) {
     return c.json({ error: "The agent request failed upstream." }, 502);
   }
 
-  // Non-streaming: forward status + JSON, account usage from the body.
-  if (!streaming || !upstream.body) {
+  // Non-streaming, or an error: forward status + JSON, account usage from the body.
+  // An error to a streaming request must keep its status, as the Anthropic API
+  // sends it: relayed through the stream below it went out as 200, the SDK read
+  // the JSON as a broken stream and fell back to non-streaming, and the reply's
+  // text never reached the editor (celiador-editor#141).
+  if (!streaming || !upstream.body || !upstream.ok) {
     try {
       const text = await upstream.text();
+      if (!upstream.ok) logUpstreamError(upstream.status, streaming, model, text);
       if (upstream.ok) {
         try {
           const json = JSON.parse(text) as {
