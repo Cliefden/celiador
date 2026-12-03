@@ -218,7 +218,8 @@ export default async function DocsPage() {
           <h2 id="data">Your data</h2>
           <p>
             Your code stays on your machine; the agent reads what it needs for a request and nothing
-            is indexed server-side. Your code is never used to train models. The server stores your
+            is indexed server-side. A cloud run is the exception: the server works on a clone of the
+            repository you picked, kept until you delete the session or it has been idle for 7 days. Your code is never used to train models. The server stores your
             account, chat history and push registrations so the phone and the editor see the same
             sessions; deleting your account removes all of it. Details in the{" "}
             <Link href="/privacy" className="text-brand hover:underline">privacy policy</Link>.

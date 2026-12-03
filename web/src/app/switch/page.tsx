@@ -136,7 +136,7 @@ export default function SwitchPage() {
             </li>
             <li>
               <strong className="text-white">We never train on your code</strong>, and your code
-              stays local:{" "}
+              stays local unless you start a cloud run:{" "}
               <Link href="/privacy" className="text-brand hover:underline">
                 privacy, in plain words
               </Link>
