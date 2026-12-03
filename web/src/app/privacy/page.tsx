@@ -25,11 +25,20 @@ export default function PrivacyPage() {
         use your source code, prompts, or editor actions to train models — ours or anyone&rsquo;s.
       </p>
 
-      <h2>Your code stays local</h2>
+      <h2>Your code stays local unless you run in the cloud</h2>
       <p>
-        Celiador runs the coding agent on your own machine against your local workspace. Your
-        repository is not uploaded, and we do not build or store a server-side index or embeddings
-        of your codebase. Only the specific context an agent request needs is sent for that request.
+        By default Celiador runs the coding agent on your own machine against your local workspace.
+        Your repository is not uploaded, and we do not build or store a server-side index or
+        embeddings of your codebase. Only the specific context an agent request needs is sent for
+        that request.
+      </p>
+      <p>
+        A cloud run is different. It only happens for a repository you connected to Celiador&rsquo;s
+        GitHub App: when you start a task for it and none of your editors with that repository is
+        online, our server clones it, using the access you granted the App, and the agent works on
+        that copy. The copy is kept after the run so you can browse its files
+        and continue the session from your phone. It is deleted when you delete the session, when you
+        delete your account, or once the session has been idle for 7 days.
       </p>
 
       <h2>How AI requests work</h2>
@@ -38,7 +47,7 @@ export default function PrivacyPage() {
         Requests are proxied through the Celiador daemon, which holds a shared key and forwards your
         messages to the AI provider for that single request. We don&rsquo;t retain those requests to
         train on them. When you run an agent in the cloud instead of locally, it executes in an
-        isolated per-run workspace that is reclaimed after the run.
+        isolated workspace of its own (see above for how long that copy is kept).
       </p>
 
       <h2>What we store</h2>
