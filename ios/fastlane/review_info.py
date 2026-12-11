@@ -2,12 +2,16 @@
 """Create or update the App Store review detail for version 1.0 from fastlane/.env.
 
 Apple requires a contact phone; the lane refuses to run without REVIEW_PHONE.
-Uses the shared App Store Connect helper in Apps-AppStore/xcode-cloud-setup/asc.py.
+Uses the shared App Store Connect helper xcode-cloud-setup/asc.py, found in the
+nearest parent folder that holds it (set XCODE_CLOUD_SETUP to override).
 """
 import os, sys, json, pathlib
 
 HERE = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[2] / "xcode-cloud-setup"))
+_setup = os.environ.get("XCODE_CLOUD_SETUP") or next(
+    (str(p / "xcode-cloud-setup") for p in HERE.parents if (p / "xcode-cloud-setup" / "asc.py").exists()),
+    str(HERE.parents[2] / "xcode-cloud-setup"))
+sys.path.insert(0, _setup)
 from asc import call  # noqa: E402
 
 VERSION_ID = "4066e6fc-ea38-418a-bc29-4f27ccb3c289"  # App Store version 1.0
